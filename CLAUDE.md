@@ -23,6 +23,8 @@ The README is the user guide; keep it in step with the app.
   name moments on the test card by recording number and seconds from its start.
 - **Ask for the user manuals** (the recorder's and DVR Player's) when the recorder's
   behaviour is unclear, rather than guessing.
+- **Feature ideas** are GitHub issues labelled `idea`. Read the matching one before
+  researching a feature, and add new findings to it.
 - **Work on a branch.** Merge to `main` only when the owner approves: every push to `main`
   that touches the app starts test builds for all four systems.
 - **Publish only when asked.** Pushing `release/next.md` to `main` publishes a release, so
