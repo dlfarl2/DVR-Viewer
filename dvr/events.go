@@ -75,7 +75,7 @@ type DriveEvent struct {
 }
 
 const (
-	evMinKmh  = 15   // ignore manoeuvres slower than this
+	evMinKmh  = 15   // ignore maneuvers slower than this
 	evMerge   = 6    // seconds: events of a kind closer than this are one
 	evMaxG    = 0.9  // more than a road vehicle can do: a glitch
 	evTurnWin = 3    // seconds a turn is measured over

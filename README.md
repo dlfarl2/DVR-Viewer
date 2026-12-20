@@ -182,14 +182,14 @@ To open a **card image** instead, use **Open card image file…** in the same di
 - Recordings marked *no data* were listed by the DVR but have since been recorded over;
   playback skips them.
 - **Multi-view** (the default) shows the cameras together; **Camera 1–4** show one camera.
-  To leave some cameras out of Multi-view, untick them under **Cameras together** in
+  To leave some cameras out of Multi-view, uncheck them under **Cameras together** in
   **Layout ▾**, next to Multi-view. Click a camera's
   label to switch to it alone at the same moment.
 - **Layout ▾** (or L) arranges the cameras the same ways as export: a grid, one camera large
   with the others beside or below it, or picture in picture. When the map is on, each
   layout comes with the map **beside** the cameras, as a **tile** among them, or (where it
   fits) in the **corner** of the large camera. Click a small camera to make it the large one.
-  In full screen the map stays on screen. On a phone held upright (or any tall window) the
+  On a phone held upright (or any tall window) the
   map beside goes below the video and only the layouts that suit a tall screen are offered;
   upright and sideways each remember their own choice.
 - **Export starts from what you're watching** (cameras, layout, large camera and map), and
@@ -232,8 +232,19 @@ each second. It appears once DVR Viewer has read that log after opening the card
 left out when nothing was logged in the 30 seconds before. The map in its own window shows
 it too.
 
-**Settings → Driving events** sets how sensitive each is: *Only the hardest*, *Normal*,
-*Any noticeable* or *Off*. The same setting applies to the progress bar and to Search.
+**Settings → Driving events** sets how sensitive each is, hard braking and sharp turns
+separately: *Only the hardest*, *Normal* (the default), *Any noticeable* or *Off*. The
+setting applies to the progress bar and to Search. Search's **Driving events** filter has
+one **Sensitivity** choice that sets both; it shows *Custom (see Settings)* when they
+differ. How hard counts as hard, in g (1 g is the pull of gravity):
+
+| Sensitivity | Hard braking (G-sensor) | Hard braking (GPS only) | Sharp turns |
+|---|---|---|---|
+| Only the hardest | 0.42 g | 0.40 g | 0.50 g |
+| Normal | 0.35 g | 0.30 g | 0.40 g |
+| Any noticeable | 0.30 g | 0.22 g | 0.30 g |
+
+Below about 9 mph (15 km/h) nothing counts.
 
 ### Routes without video
 
@@ -250,12 +261,12 @@ or 64×. Search finds places in these routes too.
 
 - **Problems:** for example a camera with no video signal, a low-voltage alarm (often the
   DVR's low-voltage setting is simply too high), a storage fault (usually an empty second
-  card slot) or a mobile module that never connects. Serious entries in the DVR's log get a
+  card slot) or a cellular (4G) module that never connects. Serious entries in the DVR's log get a
   card of their own too: storage failures, system errors, the DVR restarting itself, alarm
   inputs set off and failed software updates. **Dismiss** hides a problem you've dealt
   with (and clears the orange dot); **Show … dismissed** lists them again, and **Bring back**
   restores one.
-- **Facts:** how good the GPS reception is, how often the speed alarm was on, the cameras'
+- **Facts:** the typical number of GPS satellites, how often the speed alarm was on, the cameras'
   resolution, the frame rate and which cameras record sound.
 - **The DVR's log** in plain words: start-ups, recordings, signal lost and found, and so on,
   with filters for problems and start-ups. Click a column heading to sort by it, pick an
@@ -273,9 +284,9 @@ happened; click one to play from 5 seconds before. The speed appears next to the
 the video. **Open in Google Maps** shows the current spot there.
 
 Under the map, choose what it shows (remembered): **Drive**, the whole drive; **Recording**,
-the recording playing (refitted when the next one starts); or **Close**, street level round
+the recording playing (refitted when the next one starts); or **Close**, street level around
 the arrow, zooming out a step on faster roads. Dragging or zooming the map yourself pauses
-that; **Re-centre** brings it back.
+that; **Re-center** brings it back.
 
 **The map in its own window** (the ↗ button next to **Map**; not in the Android app) opens
 the map in your web browser, for a second screen or to keep the video large. It shows the
@@ -296,7 +307,7 @@ The layer button at the top right of the map (or **Settings → Map**) switches 
 The map background needs an internet connection; without one, the route is drawn on a
 plain background. Everything else works offline, apart from looking up place names in
 [Search](#searching). **Settings → Language and units** also switches between miles and mph and
-kilometres and km/h; the default follows your device's region.
+kilometers and km/h; the default follows your device's region.
 
 ### Searching
 
@@ -340,7 +351,7 @@ spot a mistake, please [report it](#reporting-a-problem). Text drawn into export
 Times are shown as the DVR's clock recorded them. Many DVRs keep their clock in UTC
 (universal time), and some drift. In **Settings → DVR clock**:
 
-- Tick **The DVR's clock is set to UTC** to show times in your computer's time zone
+- Check **The DVR's clock is set to UTC** to show times in your computer's time zone
   (daylight saving time is handled automatically).
 - Add an adjustment (+/− hours, minutes, seconds) if the clock is also off. Or let
   DVR Viewer work it out: open a recording, and when you know the real time at that moment
@@ -357,7 +368,7 @@ map, exports and exported file names.
    then **Export clip…** (E). Without marks, the whole recording is used. You can also type
    the start and end times in the dialog. A clip can run across several recordings, up to
    4 hours.
-2. On the left, tick the cameras you want and whether to **Include sound**. Each camera's
+2. On the left, check the cameras you want and whether to **Include sound**. Each camera's
    file gets that camera's own sound; a camera without sound, or a video with the cameras
    side by side, gets the sound you're listening to.
 3. On the right, choose what to **Add to the picture** (the date, time and speed, and the
@@ -372,7 +383,7 @@ Original files are copied exactly as recorded (no quality loss), so they're quic
 
 ### Several clips joined into one video
 
-1. Click **Select** above the calendar (or Ctrl/⌘-click a recording) and tick the
+1. Click **Select** above the calendar (or Ctrl/⌘-click a recording) and check the
    recordings you want, on as many days as you like. Shift-click selects a range; the boxes
    next to a day and a drive select the whole day or drive.
 2. To add just part of a recording: while it plays, **Mark start** / **Mark end**, then
@@ -403,7 +414,7 @@ every join.
 
   Choose which camera is large with **Large camera**.
 - **Layout** shows a picture of each arrangement, the map's position included (blue: the
-  large camera, grey: the others, green: the map), and a sentence describes the chosen
+  large camera, gray: the others, green: the map), and a sentence describes the chosen
   one. With one camera, or separate files, the choice is **Map in corner** or **Map on
   the right**; with **Large + side** and **Large + bottom**, the map can be one of the small
   tiles or in the corner of the large camera. With every layout the map can also be a column
@@ -430,7 +441,7 @@ The dialog shows the expected file size before you export.
 ### Smaller files
 
 A normal export copies the recorded video exactly: best quality, and the size the DVR
-recorded. To share a clip more easily, tick **Save space (re-encode)** (needs ffmpeg) and
+recorded. To share a clip more easily, check **Save space (re-encode)** (needs ffmpeg) and
 choose a **Quality** (High ≈ 80%, Standard ≈ half, Low ≈ a third of the normal size) and
 **Size** (original, or 720p for even smaller files). Re-encoding takes about as long as
 the clip, or longer, and loses some detail.

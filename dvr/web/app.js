@@ -1999,7 +1999,7 @@ function mapLayer() {
 }
 const tileUrl = () => mapLayer().url;
 // Miles and mph where road signs use them (by the device's region, not its language), unless
-// chosen in Settings; kilometres and km/h elsewhere.
+// chosen in Settings; kilometers and km/h elsewhere.
 const MILE_REGIONS = new Set(['US', 'GB', 'LR', 'MM']);
 function regionUsesMiles() {
   try { return MILE_REGIONS.has(new Intl.Locale(navigator.language).maximize().region); } catch (e) { return false; }
@@ -2046,7 +2046,7 @@ function ensureMap() {
     if (id && id !== mapLayerId()) setTimeout(() => { m.removeLayer(e.layer); setMapLayer(id); });
   });
   mapAuto(() => m.setView([39, -95], 4));
-  // The user moving the map pauses the view (Re-centre brings it back).
+  // The user moving the map pauses the view (Re-center brings it back).
   m.on('dragstart', () => setMapPaused(true));
   m.on('zoomstart', () => { if (!mapState.auto) setMapPaused(true); });
   return m;
@@ -2154,8 +2154,8 @@ function showSats(el, n) {
 
 // ---------- the map: the recording's route, the rest of its drive, and three views ----------
 // Drive: the whole drive. Recording: the recording playing (refitted when the next starts).
-// Close: street level round the arrow, zooming out on faster roads. Dragging or zooming the
-// map pauses the view; Re-centre (or choosing a view) brings it back.
+// Close: street level around the arrow, zooming out on faster roads. Dragging or zooming the
+// map pauses the view; Re-center (or choosing a view) brings it back.
 const MAP_VIEWS = ['drive', 'rec', 'close'];
 const mapView = () => { const v = localStorage.getItem('mapView'); return MAP_VIEWS.includes(v) ? v : 'drive'; };
 const ROUTE_PLAYED = { color: '#1a5fb4', weight: 5, opacity: 0.95 };
@@ -2359,7 +2359,7 @@ function followCar(p) {
   else if (!m.getBounds().pad(-0.3).contains(ll)) mapAuto(() => m.panTo(ll, { animate: true }));
 }
 
-// The view switch and Re-centre, under the map.
+// The view switch and Re-center, under the map.
 function syncMapViewButtons() {
   for (const b of document.querySelectorAll('#mapViews button')) {
     const on = b.dataset.view === mapView();

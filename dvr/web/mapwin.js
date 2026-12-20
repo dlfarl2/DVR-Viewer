@@ -26,7 +26,7 @@ function map() {
   const m = st.map = L.map('map', { zoomSnap: 0.1, wheelPxPerZoomLevel: 120 });
   m.attributionControl.setPrefix('');
   auto(() => m.setView([39, -95], 4));
-  // Moving the map pauses the view, as in the viewer; Re-centre brings it back.
+  // Moving the map pauses the view, as in the viewer; Re-center brings it back.
   m.on('dragstart', () => pause(true));
   m.on('zoomstart', () => { if (!st.auto) pause(true); });
   return m;
