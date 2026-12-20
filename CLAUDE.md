@@ -14,6 +14,15 @@ The README is the user guide; keep it in step with the app.
   images live outside the repository (`DVR_TEST_IMAGE`).
 - **When asked a question, answer it; don't change code** until asked. When the request
   says "suggest" or "answer before making changes", wait for approval.
+- **Show before building:** for new things on screen, offer a mockup (a screenshot of the
+  real app with the change drawn in) and wait for approval before building it.
+- **Docs with every change:** update the README (the user guide) whenever what users see or
+  do changes, and `docs/FORMAT.md` whenever something new is learned about the card's data.
+- **The owner's card data stays local:** analysis of it (positions, dates, times, report
+  contents) happens in throwaway files that are deleted afterwards, never committed. Tests
+  name moments on the test card by recording number and seconds from its start.
+- **Ask for the user manuals** (the recorder's and DVR Player's) when the recorder's
+  behaviour is unclear, rather than guessing.
 - **Work on a branch.** Merge to `main` only when the owner approves: every push to `main`
   that touches the app starts test builds for all four systems.
 - **Publish only when asked.** Pushing `release/next.md` to `main` publishes a release, so
@@ -27,7 +36,11 @@ The README is the user guide; keep it in step with the app.
 - `go vet ./...` and `go test ./...` (with `DVR_TEST_IMAGE=<full test card>` for the
   image tests, about 4 minutes)
 - `node dev/check-web.js` (the page scripts share one global scope: no name clashes)
-- `node dev/check-i18n.js` (all 9 languages have every message)
+- `node dev/check-i18n.js` (all 9 languages have every message). New text needs all 9
+  languages; if it reports a character missing from the bundled font, run
+  `dev/make-cjk-fonts.py` with the Noto Sans SC, TC and JP fonts.
+- Viewer changes: also check them in a real browser (`dev/check-web.js` only checks for
+  name clashes).
 - Desktop: `cd desktop && go vet -tags desktop,production,webkit2_41 ./...` (Linux needs
   `libwebkit2gtk-4.1-dev`)
 
