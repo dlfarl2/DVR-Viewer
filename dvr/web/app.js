@@ -2355,6 +2355,9 @@ function fitView() {
   const c = m.getContainer();
   if (c.clientWidth < 40 || c.clientHeight < 40) { mapState.fitPending = true; return; }
   mapState.fitPending = false;
+  // Leaflet measures the map only when told to: make sure the fit uses its size now, not a
+  // size remembered from before it was laid out (which also zooms all the way in).
+  m.invalidateSize({ pan: false });
   const v = mapView(), d = driveOf(state.current);
   const box = d && mapState.box && mapState.box.drive === d.id ? mapState.box.bounds : null;
   mapState.fitDrive = v === 'drive' && mapState.whole && d ? d.id : null;
