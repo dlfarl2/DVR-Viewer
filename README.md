@@ -13,7 +13,7 @@ exported as ordinary video files.
 
 ## Contents
 
-- [What it does](#what-it-does)
+- [Features](#features)
 - [Which cards work](#which-cards-work)
 - [Download](#download)
 - [Installing](#installing): [Mac](#mac) · [Windows](#windows) · [Linux](#linux) · [Android](#android)
@@ -25,17 +25,17 @@ exported as ordinary video files.
 - [Reporting a problem](#reporting-a-problem)
 - [Credits](#credits)
 
-## What it does
+## Features
 
-- A **calendar** of the recordings on the card, shaded by how much driving each day had.
+- **Calendar:** the recordings on the card by day, shaded by how much driving each day had.
   Each day shows a 24-hour strip and its **drives** (from setting off to switching off).
-- **Search:** find when the vehicle was at a place (an address, a business, a town or a
-  road), or list its drives, stops, or times above a speed, by date and time of day.
-- Plays each camera on its own, or all cameras side by side in sync, with the recorded
-  date and time on screen.
-- Plays the sound recorded by the DVR's microphone.
-- Seek bar with the vehicle's speed drawn behind it and **hard braking** and **sharp turns**
-  marked, previous/next recording, automatic continue to the next recording, full screen.
+- **Search:** when the vehicle was at a place (an address, a business, a town or a road),
+  or its drives, stops, or times above a speed, by date and time of day.
+- **Cameras:** each one on its own, or all side by side in sync, with the recorded date and
+  time on screen.
+- **Sound:** from the DVR's microphone.
+- **Seek bar:** the vehicle's speed drawn behind it and **hard braking** and **sharp turns**
+  marked; previous/next recording, automatic continue to the next recording, full screen.
 - **Playback speed:** ½×, 1×, 2× or 4×.
 - **GPS map:** the route of the drive, with an arrow that follows playback and the speed
   shown on the video. Click the route to jump to that moment. View the whole drive, the
@@ -54,7 +54,7 @@ exported as ordinary video files.
 - **DVR health:** problems the DVR itself recorded (a camera with no signal, a low-voltage
   alarm, a storage failure and so on) and its own log, in plain words, sortable and
   searchable.
-- Opens **card images** (a copy of a card saved as a file) as well as the card itself.
+- **Card images:** a copy of a card saved as a file opens just like the card itself.
 
 ## Which cards work
 
