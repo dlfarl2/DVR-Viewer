@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=DVR Viewer
+GenericName=DVR Card Viewer
+Comment=View recordings from a Teswell DVR SD card
+GenericName[es]=Visor de tarjetas de DVR
+GenericName[fr]=Lecteur de cartes de DVR
+GenericName[de]=DVR-Kartenbetrachter
+GenericName[pt_BR]=Visualizador de cartões de DVR
+GenericName[zh_CN]=DVR 存储卡查看器
+GenericName[zh_TW]=DVR 記憶卡檢視器
+GenericName[ja]=DVR カードビューア
+GenericName[ru]=Просмотр карт видеорегистратора
+Comment[es]=Ver las grabaciones de la tarjeta SD de un DVR Teswell
+Comment[fr]=Voir les enregistrements de la carte SD d'un DVR Teswell
+Comment[de]=Aufnahmen von der SD-Karte eines Teswell-DVR ansehen
+Comment[pt_BR]=Ver as gravações do cartão SD de um DVR Teswell
+Comment[zh_CN]=查看 Teswell DVR SD 卡上的录像
+Comment[zh_TW]=檢視 Teswell DVR SD 卡上的錄影
+Comment[ja]=Teswell DVR の SD カードの録画を表示
+Comment[ru]=Просмотр записей с SD-карт видеорегистраторов Teswell
+Exec=dvr-viewer %f
+Icon=dvr-viewer
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=dvr;dashcam;sd card;video;
+StartupWMClass=DVR Viewer

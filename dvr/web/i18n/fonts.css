@@ -1,0 +1,43 @@
+/* Chinese and Japanese text. The device's own fonts come first; the small fonts that come
+   with the app (only the characters DVR Viewer's translations use, see
+   dev/make-cjk-fonts.py) fill in where the device has none, e.g. on some Linux systems.
+   A browser only downloads one of these when a character on the page needs it. */
+@font-face {
+  font-family: "DVR CJK SC"; font-weight: 100 900; font-display: swap;
+  src: url("fonts/dvr-cjk-sc.woff2") format("woff2");
+  unicode-range: U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "DVR CJK TC"; font-weight: 100 900; font-display: swap;
+  src: url("fonts/dvr-cjk-tc.woff2") format("woff2");
+  unicode-range: U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "DVR CJK JP"; font-weight: 100 900; font-display: swap;
+  src: url("fonts/dvr-cjk-jp.woff2") format("woff2");
+  unicode-range: U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF;
+}
+
+/* Every language: the language names in Settings ("简体中文", "日本語") can always be shown. */
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    "DVR CJK SC", "DVR CJK TC", "DVR CJK JP", sans-serif;
+}
+/* Chinese (Simplified) */
+:root[data-lang="zh-Hans"] {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC",
+    "DVR CJK SC", "DVR CJK TC", "DVR CJK JP", sans-serif;
+}
+/* Chinese (Traditional) */
+:root[data-lang="zh-Hant"] {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Source Han Sans TC",
+    "DVR CJK TC", "DVR CJK SC", "DVR CJK JP", sans-serif;
+}
+/* Japanese */
+:root[data-lang="ja"] {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", "Source Han Sans JP",
+    "DVR CJK JP", "DVR CJK SC", "DVR CJK TC", sans-serif;
+}

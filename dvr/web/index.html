@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DVR Viewer</title>
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="i18n/fonts.css">
+</head>
+<body>
+<header class="topbar">
+  <button id="listBtn" class="ghost list-btn" aria-pressed="true" title="Hide the recordings list (R)" data-i18n-title="top.listHide">☰<span class="list-txt" data-i18n="top.recordings">Recordings</span></button>
+  <div class="brand">DVR Viewer</div>
+  <div class="source-wrap">
+    <div class="source" id="sourceLabel" data-i18n="top.noCard">No card open</div>
+    <button id="changeSourceBtn" class="ghost icon-btn" aria-label="Change source" data-i18n-aria-label="top.changeSource"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 6.5v3M13 6.5v3M16 6.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+  <div id="indexGauge" class="icon-btn index-gauge" hidden role="progressbar" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-label="Reading the card" data-tip=""><svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true"><circle class="ig-track" cx="18" cy="18" r="15"/><circle class="ig-fill" id="indexGaugeArc" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="0 100"/><text id="indexGaugeNum" x="18" y="18" dy=".36em" text-anchor="middle">0</text></svg></div>
+  <button id="healthBtn" class="ghost icon-btn health-btn" hidden aria-label="DVR health" data-i18n-aria-label="health.btn" data-tip="Problems and events the DVR recorded, and its log" data-i18n-data-tip="health.btnTitle"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="health-dot" id="healthDot" hidden></span></button>
+  <button id="camerasBtn" class="ghost icon-btn" aria-label="Settings" data-i18n-aria-label="top.settings" data-tip="Language, cameras, clock, map and updates" data-i18n-data-tip="top.settingsTitle"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+</header>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<div id="updateBar" class="update-bar" hidden>
+  <span id="updateText"></span>
+  <a id="updateNotes" target="_blank" rel="noopener" data-i18n="upd.whatsNew">What's new</a>
+  <span class="update-actions">
+    <button type="button" id="updateInstall" data-i18n="upd.install">Install</button>
+    <button type="button" id="updateLater" class="ghost" data-i18n="upd.later">Later</button>
+    <button type="button" id="updateSkip" class="ghost" data-i18n="upd.skip">Skip this version</button>
+  </span>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="side-tabs" role="tablist">
+      <button type="button" id="viewCal" role="tab" class="on" aria-selected="true" data-i18n="list.viewCal">Calendar</button>
+      <button type="button" id="tabSearch" role="tab" aria-selected="false" title="Find places, drives, stops or speeds (/)" data-i18n-title="search.tabTitle" data-i18n="search.tab">Search</button>
+    </div>
+    <div class="side-head">
+      <span class="muted small" id="sideInfo"></span>
+      <button id="selectBtn" class="ghost small-btn" title="Choose several recordings to export as one video (or Cmd/Ctrl-click a recording)" data-i18n-title="list.selectTitle" data-i18n="list.select">Select</button>
+    </div>
+    <div class="cal-pane" id="calPane">
+      <div class="cal-head">
+        <button type="button" id="calPrev" class="ghost small-btn" aria-label="Previous month" data-i18n-aria-label="cal.prev">‹</button>
+        <span id="calMonth"></span>
+        <button type="button" id="calNext" class="ghost small-btn" aria-label="Next month" data-i18n-aria-label="cal.next">›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-legend small muted"><span data-i18n="cal.less">Less</span><b class="l1"></b><b class="l2"></b><b class="l3"></b><b class="l4"></b><b class="l5"></b><span data-i18n="cal.more">More driving</span><span class="cal-routekey" id="calRouteKey" hidden><i></i><span data-i18n="route.onlyShort">Route only</span></span></div>
+      <div class="cal-day" id="calDay"></div>
+    </div>
+    <div class="selbar" id="selBar" hidden>
+      <span id="selSummary"></span>
+      <button id="selClear" class="ghost small-btn" data-i18n="list.clear">Clear</button>
+      <button id="selExport" class="small-btn" data-i18n="list.export">Export…</button>
+    </div>
+    <div class="search-pane" id="searchPane" hidden>
+      <div class="search-note" id="searchNote" hidden>
+        <p data-i18n="search.privacy">Place names you type are looked up with OpenStreetMap's services, along with the general area the vehicle drove in (so nearby places come first). The recordings and the vehicle's route stay on this computer. To make searches quick, a list of where the vehicle went is saved on this computer; you can remove it in Settings › Saved data.</p>
+        <button type="button" id="searchNoteOk" class="small-btn" data-i18n="search.gotIt">Got it</button>
+      </div>
+      <form id="searchForm" class="search-form">
+        <div class="search-row">
+          <input type="search" id="placeInput" autocomplete="off" enterkeyhint="search" placeholder="Place, address or kind of place" data-i18n-placeholder="search.placeholder" aria-label="Place, address or kind of place" data-i18n-aria-label="search.placeholder">
+          <button type="submit" id="searchGo" class="small-btn" data-i18n="search.go">Search</button>
+        </div>
+        <div class="search-row">
+          <button type="button" id="pickBtn" class="ghost small-btn" data-i18n="search.pick">Pick on map</button>
+          <label class="search-dist"><span data-i18n="search.within">Within</span> <select id="searchRadius"></select></label>
+        </div>
+        <details class="search-filters" id="searchFilters">
+          <summary><span data-i18n="search.filters">Filters</span> <span class="muted small" id="filterSummary"></span></summary>
+          <label><span data-i18n="search.from">From</span> <select id="searchFrom"></select></label>
+          <label><span data-i18n="search.to">To</span> <select id="searchTo"></select></label>
+          <label><span data-i18n="search.tod">Time of day</span>
+            <select id="searchTod">
+              <option value="" data-i18n="tod.any">Any time</option>
+              <option value="morning" data-i18n="tod.morning">Morning (5–12)</option>
+              <option value="afternoon" data-i18n="tod.afternoon">Afternoon (12–17)</option>
+              <option value="evening" data-i18n="tod.evening">Evening (17–21)</option>
+              <option value="night" data-i18n="tod.night">Night (21–5)</option>
+            </select></label>
+          <label class="check"><input type="checkbox" id="searchStopped"> <span data-i18n="search.stopped">Only where it stopped</span></label>
+          <fieldset class="ev-filter">
+            <legend data-i18n="ev.filter">Driving events</legend>
+            <label class="check"><input type="checkbox" id="evBrake"> <i class="lg-mark brake" aria-hidden="true"><svg viewBox="0 0 12 10"><path d="M0 0H12L6 10Z"/></svg></i> <span data-i18n="ev.brakes">Hard braking</span></label>
+            <label class="check"><input type="checkbox" id="evTurn"> <i class="lg-mark turn" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M5 0L10 5L5 10L0 5Z"/></svg></i> <span data-i18n="ev.turns">Sharp turns</span></label>
+            <label><span data-i18n="ev.sens">Sensitivity</span> <select id="evSens"></select></label>
+          </fieldset>
+          <label><span data-i18n="search.speedOver">Speed over</span> <input type="number" id="searchSpeed" min="1" max="300" step="1" inputmode="numeric" placeholder="any" data-i18n-placeholder="search.speedAny"> <span id="searchSpeedUnit"></span></label>
+        </details>
+      </form>
+      <div class="search-statusrow">
+        <p class="small muted" id="searchStatus" aria-live="polite"></p>
+        <button type="button" id="searchClear" class="ghost small-btn" hidden data-i18n="search.clear">Clear</button>
+      </div>
+      <div id="placeChoices" class="place-choices" hidden></div>
+      <div id="searchResults" class="search-results"></div>
+      <p class="small muted search-credit" id="searchCredit" hidden data-i18n-html="search.osm">Place names © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="rec-head">
+      <div>
+        <div class="rec-title" id="recTitle" data-i18n="rec.select">Select a recording</div>
+        <div class="muted small" id="recSub" data-i18n="rec.timesNote">Times are shown as recorded by the DVR's clock.</div>
+      </div>
+      <div class="rec-nav">
+        <button id="prevBtn" class="ghost" title="Previous recording" data-i18n-title="rec.prevTitle" data-i18n="rec.prev">‹ Prev</button>
+        <button id="nextBtn" class="ghost" title="Next recording" data-i18n-title="rec.nextTitle" data-i18n="rec.next">Next ›</button>
+      </div>
+    </div>
+
+    <div class="player" id="player">
+      <nav class="tabs" id="tabs"></nav>
+      <div class="layout-menu" id="layoutMenu" hidden role="dialog" aria-label="Layout" data-i18n-aria-label="lm.title">
+        <div class="lm-head" data-i18n="lm.title">Layout</div>
+        <div class="lm-row" id="viewCamsRow"><span data-i18n="lm.camsTogether">Cameras together</span> <span class="lm-cams" id="viewCams"></span></div>
+        <div id="viewSingleRow"><div class="lm-cards" id="viewSingleCards"></div></div>
+        <div class="lm-sub" id="viewMultiHead" data-i18n="lm.multi">Multi-view</div>
+        <div class="lm-cards" id="viewLayoutCards"></div>
+        <p class="muted small" id="viewLayoutSingle"></p>
+        <label class="lm-row" id="viewMainRow"><span data-i18n="lm.largeCam">Large camera</span> <select id="viewMain"></select></label>
+        <p class="small lm-desc" id="viewLayoutDesc"></p>
+        <p class="muted small" id="viewMapOff" hidden data-i18n-html="lm.mapOff">The map is off. Turn it on with <b>Map</b> (G).</p>
+        <p class="muted small" id="viewMapNone" hidden data-i18n="lm.mapNone">No GPS positions in this recording, so there's no map.</p>
+        <p class="muted small lm-tip desktop-only" id="viewTip" data-i18n="lm.tip">Click a small camera to make it the large one.</p>
+      </div>
+
+      <div class="view" id="view">
+        <div class="stage" id="stage">
+          <div class="videos n1" id="videos"><div class="cell"><video id="video" muted playsinline></video></div></div>
+          <div class="clock" id="clock" hidden></div>
+          <div class="overlay" id="overlay" data-i18n="rec.pick">Pick a day on the calendar, then a drive.</div>
+        </div>
+        <div class="mappanel" id="mapPanel" hidden>
+          <div id="map"></div>
+          <div class="mapinfo">
+            <a id="gmapsLink" href="#" target="_blank" rel="noopener" data-i18n="map.google">Open in Google Maps</a>
+            <span class="map-views" id="mapViews" role="group" aria-label="Map view" data-i18n-aria-label="map.view">
+              <button type="button" class="ghost small-btn" data-view="drive" data-i18n="map.viewDrive" title="The whole drive" data-i18n-title="map.viewDriveTip">Drive</button>
+              <button type="button" class="ghost small-btn" data-view="rec" data-i18n="map.viewRec" title="The recording playing" data-i18n-title="map.viewRecTip">Recording</button>
+              <button type="button" class="ghost small-btn" data-view="close" data-i18n="map.viewClose" title="Close up round the arrow, zooming out on faster roads" data-i18n-title="map.viewCloseTip">Close</button>
+            </span>
+            <button type="button" id="mapRecenter" class="ghost small-btn" hidden data-i18n="map.recenter" title="Back to the chosen view" data-i18n-title="map.recenterTip">Re-centre</button>
+            <span class="map-credit" id="mapCredit"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls" id="playControls">
+        <button id="playBtn" class="play" disabled aria-label="Play" data-i18n-aria-label="play.play" title="Play / pause (Space)" data-i18n-title="play.playTitle">▶</button>
+        <span class="time" id="curTime">0:00</span>
+        <div class="seek-box" id="seekBox">
+          <div class="seek-viz" id="seekViz" hidden aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path id="seekCurveFill" class="curve-fill"/><path id="seekCurveLine" class="curve-line"/></svg></div>
+          <div class="seek-events" id="seekEvents"></div>
+          <input type="range" id="seek" min="0" max="0" step="1" value="0" disabled aria-label="Position" data-i18n-aria-label="play.position">
+          <span class="seek-mark" id="seekMark" hidden></span>
+        </div>
+        <span class="time" id="durTime">0:00</span>
+        <button id="muteBtn" class="ghost mute" title="Sound on/off (the recorder's microphone)" data-i18n-title="play.sound" hidden>🔊</button>
+        <span class="rate-wrap"><button id="rateBtn" class="ghost ratebtn" aria-haspopup="menu" title="Playback speed" data-i18n-title="play.speed">1×</button><div class="rate-menu" id="rateMenu" role="menu" hidden></div></span>
+        <button id="mapBtn" class="ghost mapbtn" disabled title="Show the route on a map (G)" data-i18n-title="play.mapTitle" data-i18n="play.map">Map</button>
+            <button id="mapWinBtn" class="ghost icon-btn mapwin-btn" hidden aria-label="Open the map in its own window" data-i18n-aria-label="mapwin.open" data-tip="For a second screen: it follows the video, and clicking its route jumps there" data-i18n-data-tip="mapwin.openTip"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="fsBtn" class="ghost fsbtn" disabled title="Full screen (F, or double-click the video)" data-i18n-title="play.fs">⛶</button>
+        <label class="auto"><input type="checkbox" id="autoNext" checked> <span data-i18n="play.autoNext">Continue to next recording</span></label>
+      </div>
+      <div class="seek-legend small muted" id="seekLegend" hidden></div>
+    </div>
+    <div class="route-view" id="routeView" hidden>
+      <div class="route-map-wrap">
+        <div id="routeMap"></div>
+        <div class="route-note small"><b data-i18n="route.noteHead">No video for this drive.</b> <span data-i18n="route.note">Its video has been recorded over, but the DVR also keeps a log of where the vehicle went, which lasts months longer. Search finds places in it too.</span></div>
+        <div class="route-info small" id="routeInfo"></div>
+      </div>
+      <div class="controls route-controls">
+        <button id="routePlay" class="play" aria-label="Play" data-i18n-aria-label="play.play">▶</button>
+        <span class="time" id="routeCur">0:00</span>
+        <div class="seek-box">
+          <div class="seek-viz" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path id="routeCurve" class="curve-fill"/></svg></div>
+          <input type="range" id="routeSeek" min="0" max="0" step="1" value="0" aria-label="Position" data-i18n-aria-label="play.position">
+        </div>
+        <span class="time" id="routeEnd"></span>
+        <button id="routeRate" class="ghost ratebtn">16×</button>
+      </div>
+    </div>
+    <div class="controls export-row">
+      <button id="markInBtn" class="ghost" disabled title="Use the current moment as the clip's start (I)" data-i18n-title="play.markStartTitle" data-i18n="play.markStart">Mark start</button>
+      <span class="mark" id="markIn">–</span>
+      <button id="markOutBtn" class="ghost" disabled title="Use the current moment as the clip's end (O)" data-i18n-title="play.markEndTitle" data-i18n="play.markEnd">Mark end</button>
+      <span class="mark" id="markOut">–</span>
+      <button id="addSelBtn" class="ghost" disabled title="Add the marked part (or the whole recording) to the clips to export as one video (S)" data-i18n-title="play.addSelTitle" data-i18n="play.addSel">+ Add to selection</button>
+      <span class="spacer"></span>
+      <button id="exportBtn" disabled title="Save a clip as a video file (E)" data-i18n-title="play.exportTitle" data-i18n="play.export">Export clip…</button>
+    </div>
+    <div class="keys-link desktop-only"><button type="button" id="keysBtn" class="linkish"><span data-i18n="keys.title">Keyboard shortcuts</span> <kbd>?</kbd></button></div>
+  </main>
+</div>
+
+<dialog id="pickDialog">
+  <form method="dialog" class="dlg">
+    <h2 data-i18n="pick.title">Pick a place on the map</h2>
+    <p class="small muted" data-i18n="pick.hint">Click where to search. The blue lines show where the vehicle drove.</p>
+    <div id="pickMap"></div>
+    <p class="small muted" id="pickStatus"></p>
+    <div class="dlg-actions">
+      <button type="button" id="pickGo" disabled data-i18n="pick.go">Search here</button>
+      <button value="cancel" class="ghost" data-i18n="src.close">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="keysDialog">
+  <form method="dialog" class="dlg">
+    <h2 data-i18n="keys.title">Keyboard shortcuts</h2>
+    <div id="keysList" class="keys-grid"></div>
+    <div class="dlg-actions">
+      <button value="cancel" class="ghost" data-i18n="src.close">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="aboutDialog">
+  <form method="dialog" class="dlg">
+    <h2 data-i18n="about.title">About DVR Viewer</h2>
+    <p data-i18n="about.desc">Plays the recordings on Teswell vehicle DVR SD cards, with the route on a map.</p>
+    <p class="muted" id="aboutVersion"></p>
+    <p><a id="aboutLink" target="_blank" rel="noopener" data-i18n="about.releases">Downloads and release notes</a></p>
+    <div class="dlg-actions">
+      <button value="cancel" class="ghost" autofocus data-i18n="src.close">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="sourceDialog">
+  <form method="dialog" class="dlg">
+    <h2 data-i18n="src.title">Open a DVR card</h2>
+    <p class="err" id="sourceError" hidden></p>
+    <p id="sourceHelp" data-i18n="src.help">Insert the SD card and search for it, or open an image file of the card.</p>
+    <button type="button" id="detectBtn" data-i18n="src.search">Search for SD card</button>
+    <div class="desktop-only or" data-i18n="src.or">or</div>
+    <div class="native-only choose-row">
+      <button type="button" id="chooseFileBtn" class="ghost" data-i18n="src.openFile">Open card image file…</button>
+      <button type="button" id="chooseFolderBtn" class="ghost" data-i18n="src.openFolder">Open card image folder…</button>
+    </div>
+    <label class="browser-only" for="pathInput" data-i18n="src.pathLabel">Card image file or disk path</label>
+    <input class="browser-only" type="text" id="pathInput" placeholder="/Users/you/sdcard.img">
+    <div class="dlg-actions">
+      <button type="button" id="openPathBtn" class="browser-only" data-i18n="src.open">Open</button>
+      <button value="cancel" class="ghost" data-i18n="src.close">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="camDialog">
+  <form method="dialog" class="dlg settings">
+    <h2 data-i18n="set.title">Settings</h2>
+    <details class="set-sec" id="secLang">
+      <summary><span class="sec-name" data-i18n="set.secLang">Language and units</span><span class="sec-val" id="sumLang"></span></summary>
+      <div class="sec-body">
+        <label for="langSel" data-i18n="set.language">Language</label>
+        <select id="langSel"></select>
+        <p class="err small" id="langNoFont" hidden></p>
+        <label class="check"><input type="checkbox" id="unitMph" checked> <span data-i18n="set.mph">Use miles and mph (otherwise kilometres and km/h)</span></label>
+        <div class="muted small" id="langNote" data-i18n="set.langNote"></div>
+      </div>
+    </details>
+    <details class="set-sec" id="secCams">
+      <summary><span class="sec-name" data-i18n="set.secCams">Cameras to show</span><span class="sec-val" id="sumCams"></span></summary>
+      <div class="sec-body">
+        <p class="muted small" data-i18n="set.camsHelp">Hide cameras that aren't connected. Settings are remembered by this browser / app.</p>
+        <div id="camChecks"></div>
+      </div>
+    </details>
+    <details class="set-sec" id="secClock">
+      <summary><span class="sec-name" data-i18n="set.secClock">DVR clock</span><span class="sec-val" id="sumClock"></span></summary>
+      <div class="sec-body">
+        <label class="check"><input type="checkbox" id="clkUtc"> <span id="clkUtcText"></span></label>
+        <div class="row4">
+          <label><span data-i18n="set.adjust">Adjust</span><select id="clkSign"><option value="1">+</option><option value="-1">−</option></select></label>
+          <label><span data-i18n="set.hours">hours</span><input type="number" id="clkH" min="0" max="48" value="0"></label>
+          <label><span data-i18n="set.minutes">minutes</span><input type="number" id="clkM" min="0" max="59" value="0"></label>
+          <label><span data-i18n="set.seconds">seconds</span><input type="number" id="clkS" min="0" max="59" value="0"></label>
+        </div>
+        <div class="muted small clk-set"><span data-i18n="set.fromRec">Or set it from a recording: open one, and when you know the real time at that moment, enter it here:</span>
+          <input type="text" id="clkActual" placeholder="04:47:51" spellcheck="false"> <button type="button" id="clkFromVideo" class="ghost" data-i18n="set.set">Set</button></div>
+        <div class="small" id="clkPreview"></div>
+      </div>
+    </details>
+    <details class="set-sec" id="secMap">
+      <summary><span class="sec-name" data-i18n="set.secMap">Map</span><span class="sec-val" id="sumMap"></span></summary>
+      <div class="sec-body">
+        <label for="mapLayerSel" data-i18n="set.mapLayer">Map</label>
+        <select id="mapLayerSel">
+          <option value="street" data-i18n="set.optStreet">Street map (OpenStreetMap)</option>
+          <option value="satellite" data-i18n="set.optSatellite">Satellite (Esri)</option>
+          <option value="hybrid" data-i18n="set.optHybrid">Satellite with roads and names (Esri)</option>
+          <option value="usgs" data-i18n="set.optUsgs">Aerial photos (USGS, US only)</option>
+          <option value="custom" data-i18n="set.optCustom">Custom tile address…</option>
+        </select>
+        <div class="muted small" data-i18n="set.mapHelp">Also switchable on the map itself (top right). Exported videos with a map use the same one. Maps need an internet connection.</div>
+        <div id="tileUrlRow" hidden>
+          <label for="tileUrl" class="muted small" data-i18n="set.tileLabel">Tile address ({z}/{x}/{y} are filled in; several layers separated by |)</label>
+          <input type="text" id="tileUrl" spellcheck="false" placeholder="https://tile.example.org/{z}/{x}/{y}.png">
+        </div>
+      </div>
+    </details>
+    <details class="set-sec" id="secSearch">
+      <summary><span class="sec-name" data-i18n="set.secSearch">Saved data</span><span class="sec-val" id="sumSearch"></span></summary>
+      <div class="sec-body">
+        <p class="small" id="idxAbout" data-i18n="set.idxAbout">To load quickly, DVR Viewer keeps its own copy of where the vehicle went and of the DVR's location log for each card it opens. It's on this computer only; clearing it never changes the card, and it's read again when needed.</p>
+        <div class="upd-row"><button type="button" id="idxClear" class="ghost" data-i18n="set.idxClear">Clear saved data on this computer</button> <span class="small muted" id="idxStatus"></span></div>
+      </div>
+    </details>
+    <details class="set-sec" id="secEvents">
+      <summary><span class="sec-name" data-i18n="set.secEvents">Driving events</span><span class="sec-val" id="sumEvents"></span></summary>
+      <div class="sec-body">
+        <p class="small" data-i18n="set.eventsAbout">Hard braking and sharp turns are marked on the progress bar and can be searched for. They're found from the vehicle's speed and direction in the GPS positions.</p>
+        <label for="sensBrake" data-i18n="ev.brakes">Hard braking</label>
+        <select id="sensBrake"></select>
+        <label for="sensTurn" data-i18n="ev.turns">Sharp turns</label>
+        <select id="sensTurn"></select>
+      </div>
+    </details>
+    <details class="set-sec" id="secUpd">
+      <summary><span class="sec-name" data-i18n="set.secUpdates">Updates</span><span class="sec-val" id="sumUpd"></span></summary>
+      <div class="sec-body">
+        <div class="small" id="updVersion"></div>
+        <label class="check"><input type="checkbox" id="updAuto" checked> <span data-i18n="set.updAuto">Check for updates automatically</span></label>
+        <label class="check"><input type="checkbox" id="updTesting"> <span data-i18n="set.updTesting">Include test versions (alpha, beta, release candidates)</span></label>
+        <div class="upd-row"><button type="button" id="updCheck" class="ghost" data-i18n="set.checkNow">Check now</button> <span class="small muted" id="updStatus"></span></div>
+      </div>
+    </details>
+    <div class="dlg-actions">
+      <button value="ok" data-i18n="set.done">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="healthDialog" class="health-dialog">
+  <div class="health-head">
+    <div>
+      <h2 class="health-title" data-i18n="health.title">DVR health</h2>
+      <div class="small muted" id="healthSub"></div>
+    </div>
+    <form method="dialog"><button class="ghost" data-i18n="health.close">Close</button></form>
+  </div>
+  <div class="health-body">
+    <div class="health-left">
+      <div id="healthProblems" class="health-problems"></div>
+      <div id="healthFacts" class="health-facts"></div>
+    </div>
+    <div class="health-right">
+      <div class="health-loghead">
+        <strong data-i18n="health.log">DVR log</strong>
+        <span class="health-filters" id="healthFilters">
+          <button type="button" class="ghost small-btn" data-f="all" data-i18n="health.fAll">All</button>
+          <button type="button" class="ghost small-btn" data-f="problems" data-i18n="health.fProblems">Problems</button>
+          <button type="button" class="ghost small-btn" data-f="startups" data-i18n="health.fStartups">Start-ups</button>
+        </span>
+      </div>
+      <div class="health-logbox">
+        <table class="health-table">
+          <thead>
+            <tr>
+              <th aria-sort="descending"><button type="button" class="th-sort" data-sort="time"><span data-i18n="health.colTime">Time</span><i></i></button></th>
+              <th><button type="button" class="th-sort" data-sort="event"><span data-i18n="health.colEvent">Event</span><i></i></button></th>
+              <th><button type="button" class="th-sort" data-sort="detail"><span data-i18n="health.colDetail">Detail</span><i></i></button></th>
+              <th class="th-play"><span class="sr-only" data-i18n="health.colPlay">Play</span></th>
+            </tr>
+            <tr class="health-filterrow">
+              <th><input type="search" id="healthQ" placeholder="Search the log" data-i18n-placeholder="health.search" aria-label="Search the log" data-i18n-aria-label="health.search"></th>
+              <th><select id="healthFEvent" aria-label="Event" data-i18n-aria-label="health.colEvent"></select></th>
+              <th><select id="healthFDetail" aria-label="Detail" data-i18n-aria-label="health.colDetail"></select></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="healthLog"></tbody>
+        </table>
+      </div>
+      <div class="health-foot">
+        <span class="small muted" id="healthLogNote"></span>
+        <span class="small" id="healthExportStatus"></span>
+        <button type="button" id="healthExport" class="ghost small-btn" data-i18n="health.export">Export log (.csv)</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="exportDialog">
+  <form method="dialog" class="dlg">
+    <h2 id="expTitle" data-i18n="exp.title">Export clip</h2>
+    <div class="exp-grid">
+      <div class="exp-col">
+        <h3 class="exp-sec" data-i18n="exp.what">What to export</h3>
+        <div id="rangeBox" class="exp-box">
+          <div class="row2">
+            <label><span data-i18n="exp.start">Start</span><input type="text" id="expFrom" placeholder="2026-12-10 09:47:44" spellcheck="false"></label>
+            <label><span data-i18n="exp.end">End</span><input type="text" id="expTo" placeholder="2026-12-10 09:52:33" spellcheck="false"></label>
+          </div>
+          <div class="hint" id="expLength"></div>
+          <div class="hint" data-i18n="exp.timesHint">Times as shown on the video. A clip can span several recordings, up to 4 hours.</div>
+        </div>
+        <div id="clipsBox" class="exp-box" hidden>
+          <div id="expClips"></div>
+          <div class="hint" id="expClipsTotal"></div>
+          <div class="hint" data-i18n="exp.joinedHint">Joined one after another, in time order (up to 4 hours in total).</div>
+          <label class="check desktop-only" id="chaptersRow"><input type="checkbox" id="expChapters" checked> <span data-i18n="exp.chapters">Chapter marker for each clip</span></label>
+          <div class="hint desktop-only" id="chaptersNote" hidden data-i18n="exp.chaptersNote">Chapter markers need ffmpeg (see the README).</div>
+        </div>
+        <h3 class="exp-sec" data-i18n="exp.cameras">Cameras</h3>
+        <div class="exp-box">
+          <div id="expCams" class="cam-chips"></div>
+          <label class="check"><input type="checkbox" id="expAudio" checked> <span data-i18n="exp.audio">Include audio (the recorder's microphone)</span></label>
+        </div>
+      </div>
+      <div class="exp-col">
+        <h3 class="exp-sec desktop-only" data-i18n="exp.addToPicture">Add to the picture</h3>
+        <div class="exp-box desktop-only">
+          <label class="check"><input type="checkbox" id="expOverlay"> <span data-i18n="exp.overlay">Date, time and speed</span></label>
+          <label class="check"><input type="checkbox" id="expMap"> <span data-i18n="exp.map">Map</span></label>
+          <div class="hint indent" data-i18n="exp.mapNet">The map background needs an internet connection</div>
+        </div>
+        <div id="camsModeSection" class="desktop-only">
+          <h3 class="exp-sec" data-i18n="exp.cameras">Cameras</h3>
+          <div class="exp-box">
+            <label class="check"><input type="radio" name="expMode" value="files" checked> <span data-i18n="exp.separate">Separate files</span></label>
+            <label class="check"><input type="radio" name="expMode" value="combined"> <span data-i18n="exp.together">Side by side in one video</span></label>
+          </div>
+        </div>
+        <div id="layoutSection" class="desktop-only">
+          <h3 class="exp-sec" data-i18n="exp.layout">Layout</h3>
+          <div class="exp-box">
+            <div class="layout-cards" id="layoutCards" role="radiogroup" aria-label="Layout" data-i18n-aria-label="exp.layout"></div>
+            <div class="layout-key" id="layoutKey">
+              <span id="keyBig"><i class="k-big"></i><span data-i18n="exp.keyLarge">Large camera</span></span><span><i class="k-cam"></i><span id="keyCamText" data-i18n="exp.keyOthers">Other cameras</span></span><span id="keyMap"><i class="k-map"></i><span data-i18n="exp.keyMap">Map</span></span>
+            </div>
+            <div class="hint" id="layoutDesc"></div>
+            <div class="qrow" id="mainRow"><label for="expMain" data-i18n="exp.keyLarge">Large camera</label><select id="expMain"></select></div>
+          </div>
+        </div>
+        <h3 class="exp-sec" data-i18n="exp.result">Result</h3>
+        <div class="exp-box" id="resultBox">
+          <div class="result-head"><span id="resultKind">Original files</span><span class="tag" id="resultTag">copied as recorded</span></div>
+          <div class="hint" id="resultWhy"></div>
+          <div id="filesOpts">
+            <label class="check"><input type="radio" name="expFormat" value="mov" checked> <span data-i18n="exp.mov">.mov (QuickTime)</span></label>
+            <div class="hint indent" data-i18n="exp.movHint">Plays in QuickTime, VLC and Windows; opens in video editors</div>
+            <label class="check desktop-only" id="mp4Label"><input type="radio" name="expFormat" value="mp4"> .mp4</label>
+            <div class="hint indent desktop-only" data-i18n="exp.mp4Hint">For phones, websites and messaging apps</div>
+            <label class="check desktop-only" id="reencodeLabel"><input type="checkbox" id="expReencode"> <span data-i18n="exp.reencode">Save space (re-encode)</span></label>
+            <div class="hint indent desktop-only" data-i18n="exp.reencodeHint">Smaller files, some loss of detail; takes longer</div>
+          </div>
+          <div class="desktop-only" id="qualityBox" hidden>
+            <div class="qrow"><label for="expQuality" data-i18n="exp.quality">Quality</label><select id="expQuality"></select></div>
+            <div class="qrow"><label for="expSize" data-i18n="exp.size">Size</label><select id="expSize"></select></div>
+            <div class="hint" id="qualityNote"></div>
+          </div>
+        </div>
+        <div class="hint desktop-only" id="ffmpegNote" hidden data-i18n="exp.ffmpegNote">.mp4, saving space and drawing into the picture need the free ffmpeg tool, which wasn't found on this computer. See the README for how to install it, then restart DVR Viewer.</div>
+      </div>
+    </div>
+    <p class="err" id="expError" hidden></p>
+    <div id="expProgress" hidden>
+      <div class="bar"><div id="expBar"></div></div>
+      <div class="muted small" id="expStatus"></div>
+    </div>
+    <div id="expFiles"></div>
+    <div class="dlg-actions exp-actions">
+      <span class="exp-summary" id="expSummary"></span>
+      <button type="button" id="expCancel" class="ghost" hidden data-i18n="exp.stop">Stop export</button>
+      <button value="close" class="ghost" id="expClose" data-i18n="exp.close">Close</button>
+      <button type="button" id="expStart" data-i18n="exp.export">Export</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="jmuxer.min.js"></script>
+<script src="leaflet.js"></script>
+<script src="i18n/i18n.js"></script>
+<script src="i18n/en.js"></script>
+<script src="i18n/es.js"></script>
+<script src="i18n/fr.js"></script>
+<script src="i18n/de.js"></script>
+<script src="i18n/pt-BR.js"></script>
+<script src="i18n/ru.js"></script>
+<script src="i18n/zh-Hans.js"></script>
+<script src="i18n/zh-Hant.js"></script>
+<script src="i18n/ja.js"></script>
+<script src="app.js"></script>
+<script src="search.js"></script>
+<script src="calendar.js"></script>
+<script src="events.js"></script>
+<script src="routes.js"></script>
+<script src="health.js"></script>
+<script src="popmap.js"></script>
+</body>
+</html>

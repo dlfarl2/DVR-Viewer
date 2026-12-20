@@ -1,0 +1,9 @@
+{
+  "name": "dvr-viewer-bundled-web-libraries",
+  "private": true,
+  "description": "Lists the JavaScript libraries copied into dvr/web, so Dependabot and npm audit can watch them for vulnerabilities. Nothing is installed from here; TestBundledWebLibraries checks the copies match these versions.",
+  "dependencies": {
+    "jmuxer": "2.1.4",
+    "leaflet": "1.9.4"
+  }
+}

@@ -1,0 +1,49 @@
+name: Linux app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "dvr/**"
+      - "go.mod"
+      - "VERSION"
+      - ".github/workflows/linux.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read # test builds are downloads on the run's page, not releases
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Built on Ubuntu 22.04 so the packages also run on newer distributions.
+        runner: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.mod
+
+      - name: Install build libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgtk-3-dev libwebkit2gtk-4.1-dev rpm
+
+      - name: Build .deb and .rpm
+        run: desktop/build/build-linux.sh "$GITHUB_RUN_NUMBER"
+
+      - name: Test
+        working-directory: desktop
+        run: go test -tags desktop,production,webkit2_41 ./...
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 3 # test builds: downloaded once, then not needed (storage is limited)
+          name: dvr-viewer-linux-${{ matrix.runner }}
+          path: |
+            desktop/dist/linux/*.deb
+            desktop/dist/linux/*.rpm
+          if-no-files-found: error

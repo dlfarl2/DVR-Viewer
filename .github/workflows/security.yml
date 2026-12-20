@@ -1,0 +1,48 @@
+# Checks DVR Viewer and the Go modules it uses for known vulnerabilities (govulncheck, from
+# the Go team's vulnerability database), and the translations against English. Runs on
+# every push and weekly, since new vulnerabilities are found in code that hasn't changed.
+name: Security checks
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      - name: Vulnerabilities (viewer, Android bridge)
+        run: "$(go env GOPATH)/bin/govulncheck ./..."
+      - name: Desktop dependencies
+        working-directory: desktop
+        run: |
+          # Uses desktop/go.sum when committed; reports if it is missing or out of date.
+          cat go.mod go.sum > /tmp/before 2>/dev/null || :
+          go mod tidy
+          if ! cat go.mod go.sum | cmp -s - /tmp/before; then
+            echo "::warning::desktop/go.mod or go.sum is out of date; tidied versions follow"
+            echo "--- go.mod"; cat go.mod; echo "--- go.sum"; cat go.sum; echo "--- end"
+          fi
+      - name: Vulnerabilities (desktop app; Windows build, which needs no C libraries)
+        working-directory: desktop
+        env:
+          GOOS: windows
+          GOARCH: amd64
+        run: "$(go env GOPATH)/bin/govulncheck -tags desktop,production ./..."
+      - name: Vulnerabilities (map and video libraries bundled in the page)
+        working-directory: third_party/web
+        run: npm audit --audit-level=low
+      - name: Translations
+        run: node dev/check-i18n.js && node dev/check-web.js

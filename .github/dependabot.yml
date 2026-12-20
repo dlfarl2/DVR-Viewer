@@ -1,0 +1,37 @@
+# Dependabot: alerts and pull requests for dependencies with known vulnerabilities.
+#
+# For Go, Gradle and npm, open-pull-requests-limit: 0 turns off routine version updates, so
+# Dependabot only opens a pull request when a dependency has a security fix (with
+# "Dependabot security updates" on in the repository's Settings > Advanced Security).
+# The GitHub Actions the workflows use (pinned to exact commits) get one grouped
+# pull request a month, so the pins don't go stale.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories: ["/", "/desktop"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+
+  # The map and video libraries copied into the page (Leaflet, jMuxer), listed in
+  # third_party/web/package.json. A fix means copying the new file in by hand
+  # (see dvr/weblibs_test.go), but the alert and pull request say which version.
+  - package-ecosystem: npm
+    directory: /third_party/web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

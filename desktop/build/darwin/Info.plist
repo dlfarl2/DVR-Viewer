@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>es</string><string>fr</string><string>de</string><string>pt-BR</string><string>zh-Hans</string><string>zh-Hant</string><string>ja</string><string>ru</string></array>
+	<key>CFBundleAllowMixedLocalizations</key><true/>
+	<key>CFBundleName</key><string>DVR Viewer</string>
+	<key>CFBundleDisplayName</key><string>DVR Viewer</string>
+	<key>CFBundleExecutable</key><string>DVR Viewer</string>
+	<key>CFBundleIdentifier</key><string>com.dlfarl2.dvrviewer</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+	<key>CFBundleVersion</key><string>@BUILD@</string>
+	<key>LSMinimumSystemVersion</key><string>11.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.video</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+	<!-- The viewer is served to the window from this Mac only (127.0.0.1). -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key><true/>
+	</dict>
+	<key>NSDesktopFolderUsageDescription</key><string>DVR Viewer opens card images and saves exported videos where you choose.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>DVR Viewer opens card images and saves exported videos where you choose.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>DVR Viewer opens card images and saves exported videos where you choose.</string>
+	<key>NSRemovableVolumesUsageDescription</key><string>DVR Viewer reads the DVR's SD card and card images on removable drives.</string>
+</dict>
+</plist>

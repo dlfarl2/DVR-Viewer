@@ -1,0 +1,315 @@
+name: Release
+
+# Releasing: commit release/next.md (first line "# 0.1.0-beta.1", then the notes), push a
+# tag like v0.1.0-beta.1, or use "Run workflow" on the Actions page. This builds DVR Viewer
+# for every system and
+# publishes it in this repository:
+#   - a GitHub release (pre-release for -alpha/-beta/-rc versions) with all downloads;
+#   - the releases site (the gh-pages branch, served by GitHub Pages at
+#     https://dlfarl2.github.io/DVR-Viewer/): Linux package repositories and signed update
+#     information.
+# Secret: RELEASE_KEYS (signing keys, from dev/make-release-keys.sh). Publishing uses the
+# workflow's own token.
+
+on:
+  push:
+    tags: ["v*"]
+    branches: [main]
+    paths: ["release/next.md"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 0.1.0 or 0.1.0-beta.1"
+        required: true
+      notes:
+        description: "Release notes"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Which version, and its notes: from a pushed tag (its message), from release/next.md
+  # (first line "# <version>", then the notes; the tag is created here), or from the
+  # "Run workflow" form. A version that already has a tag isn't released again.
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the tag
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      skip: ${{ steps.v.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: v
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_NOTES: ${{ github.event.inputs.notes }}
+        run: |
+          SKIP=false
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            V="${GITHUB_REF_NAME#v}"
+            git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+            git for-each-ref "refs/tags/$GITHUB_REF_NAME" --format='%(contents)' | sed '/-----BEGIN PGP SIGNATURE-----/,$d' > notes.txt
+          else
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              V="${INPUT_VERSION#v}"; printf '%s\n' "$INPUT_NOTES" > notes.txt
+            else
+              V=$(head -1 release/next.md | sed 's/^#* *//; s/^v//; s/[[:space:]]*$//')
+              tail -n +2 release/next.md | sed '/./,$!d' > notes.txt
+            fi
+            if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+              echo "v$V is already released; nothing to do."; SKIP=true
+            fi
+          fi
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
+            echo "::error::$V isn't a version like 0.1.0 or 0.1.0-beta.1"; exit 1
+          fi
+          [ -s notes.txt ] && grep -q . notes.txt || echo "DVR Viewer $V." > notes.txt
+          if [ "$GITHUB_REF_TYPE" != tag ] && [ "$SKIP" = false ]; then
+            git config user.name "DVR Viewer release"; git config user.email "dvr-viewer-release@users.noreply.github.com"
+            git tag -a "v$V" -F notes.txt "$GITHUB_SHA"
+            git push origin "v$V"
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+          [[ "$V" == *-* ]] && echo "prerelease=true" >> "$GITHUB_OUTPUT" || echo "prerelease=false" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.v.outputs.skip != 'true'
+        with:
+          retention-days: 1 # only passed to the publishing job, which copies them to the releases repository
+          name: notes
+          path: notes.txt
+
+  mac:
+    needs: version
+    if: needs.version.outputs.skip != 'true'
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.mod
+      - run: desktop/build/build-mac.sh "$GITHUB_RUN_NUMBER"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 1 # only passed to the publishing job, which copies them to the releases repository
+          name: mac
+          path: desktop/dist/*.dmg
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    if: needs.version.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.mod
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -y -q nsis
+          go install github.com/tc-hib/go-winres@latest
+      - run: desktop/build/build-windows.sh "$GITHUB_RUN_NUMBER"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 1 # only passed to the publishing job, which copies them to the releases repository
+          name: windows
+          path: desktop/dist/windows/*-setup.exe
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    if: needs.version.outputs.skip != 'true'
+    strategy:
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.mod
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libgtk-3-dev libwebkit2gtk-4.1-dev rpm
+      - run: desktop/build/build-linux.sh "$GITHUB_RUN_NUMBER"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 1 # only passed to the publishing job, which copies them to the releases repository
+          name: linux-${{ matrix.runner }}
+          path: |
+            desktop/dist/linux/*.deb
+            desktop/dist/linux/*.rpm
+          if-no-files-found: error
+
+  android:
+    needs: version
+    if: needs.version.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          go get golang.org/x/mobile/bind@latest
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - run: gomobile init
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "8.11.1"
+      - name: Build the APK (release key)
+        env:
+          RELEASE_KEYS: ${{ secrets.RELEASE_KEYS }}
+        run: |
+          KEYS="$RUNNER_TEMP/keys"; mkdir -p "$KEYS"
+          printf '%s' "$RELEASE_KEYS" | base64 -d | tar -xz -C "$KEYS"
+          export DVR_KEYSTORE="$KEYS/android-release.p12" DVR_KEYSTORE_PASS="$(cat "$KEYS/android-release.pass.txt")"
+          android/build-apk.sh "$GITHUB_RUN_NUMBER" release
+          rm -rf "$KEYS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 1 # only passed to the publishing job, which copies them to the releases repository
+          name: android
+          path: out/*-android.apk
+          if-no-files-found: error
+
+  publish:
+    needs: [version, mac, windows, linux, android]
+    if: needs.version.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # the release and the gh-pages branch
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: sudo apt-get update -q && sudo apt-get install -y -q apt-utils createrepo-c rpm
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: built
+          merge-multiple: true
+
+      - name: Signing keys
+        env:
+          RELEASE_KEYS: ${{ secrets.RELEASE_KEYS }}
+        run: |
+          KEYS="$RUNNER_TEMP/keys"; mkdir -p "$KEYS"; chmod 700 "$KEYS"
+          printf '%s' "$RELEASE_KEYS" | base64 -d | tar -xz -C "$KEYS"
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -p "$GNUPGHOME"; chmod 700 "$GNUPGHOME"
+          gpg --batch --quiet --import "$KEYS/repo-signing.asc"
+          FPR=$(cat "$KEYS/repo-signing.fingerprint.txt")
+          # The built-in public keys must match the secret ones.
+          cmp <(gpg --batch --with-colons --show-keys release/keys/dvr-viewer-repo.asc | awk -F: '/^fpr/{print $10; exit}') <(echo "$FPR")
+          grep -q "$(cat "$KEYS/update-signing.pub.txt")" dvr/update.go
+          echo "KEYS=$KEYS" >> "$GITHUB_ENV"; echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"; echo "FPR=$FPR" >> "$GITHUB_ENV"
+
+      - name: Sign the RPMs and name the downloads
+        run: |
+          ls -la built
+          rpmsign --addsign --define "_gpg_name $FPR" built/*.rpm
+          mkdir -p linux-pkgs assets
+          cp built/*.deb built/*.rpm linux-pkgs/
+          cp built/*.dmg built/*-setup.exe built/*-android.apk assets/
+          # Downloads use "-" where the packages' own versions use "~" (0.1.0~beta.1).
+          for f in built/*.deb; do a=${f%.deb}; a=${a##*_}; cp "$f" "assets/dvr-viewer_${VERSION}_${a}.deb"; done
+          for f in built/*.rpm; do a=${f%.rpm}; a=${a##*.}; cp "$f" "assets/dvr-viewer-${VERSION}.${a}.rpm"; done
+          ls -la assets
+
+      - name: Release notes
+        run: |
+          mv built/notes.txt notes.txt
+          {
+            cat notes.txt
+            echo
+            if [ "$PRERELEASE" = true ]; then
+              echo "**This is a test version.** For everyday use, take the newest release that isn't marked Pre-release."
+              echo
+            fi
+            echo "Installing: see the [README](https://github.com/$GITHUB_REPOSITORY#installing). Which file to download:"
+            echo
+            echo "| Computer | File |"
+            echo "|---|---|"
+            echo "| Mac | \`DVR-Viewer-$VERSION-mac.dmg\` |"
+            echo "| Windows | \`DVR-Viewer-$VERSION-windows-setup.exe\` |"
+            echo "| Ubuntu, Debian, Mint (Intel/AMD / ARM) | \`dvr-viewer_${VERSION}_amd64.deb\` / \`_arm64.deb\` |"
+            echo "| Fedora (Intel/AMD / ARM) | \`dvr-viewer-$VERSION.x86_64.rpm\` / \`.aarch64.rpm\` |"
+            echo "| Android | \`DVR-Viewer-$VERSION-android.apk\` |"
+            echo
+            echo "\`SHA256SUMS.txt\` lists the files' SHA-256 checksums."
+          } > release-notes.md
+
+      - name: Update information
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # git gets the token from gh's credential helper when it asks, so the token is
+          # never in an address, a script or a file on disk.
+          gh auth setup-git
+          REPO_GIT="https://github.com/$GITHUB_REPOSITORY.git"
+          git clone --quiet --branch gh-pages "$REPO_GIT" site \
+            || { rm -rf site; git init --quiet -b gh-pages site; git -C site remote add origin "$REPO_GIT"; }
+          go run ./release/updateinfo -version "$VERSION" -assets assets \
+            -base "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION" \
+            -page "https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" \
+            -key "$KEYS/update-signing.pem" -out site/updates -notes notes.txt
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PRE=""; [ "$PRERELEASE" = true ] && PRE="--prerelease"
+          gh release create "v$VERSION" assets/* --target main $PRE \
+            --title "DVR Viewer $VERSION" --notes-file release-notes.md
+
+      - name: Releases site (package repositories, update information)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release/publish-site.sh site linux-pkgs "$VERSION" "$FPR"
+          cp release/keys/dvr-viewer-repo.asc site/
+          touch site/.nojekyll
+          cat > site/index.html <<HTML
+          <!doctype html><meta charset="utf-8"><title>DVR Viewer</title>
+          <meta http-equiv="refresh" content="0; url=https://github.com/$GITHUB_REPOSITORY">
+          <p>DVR Viewer: <a href="https://github.com/$GITHUB_REPOSITORY">downloads and instructions</a>.</p>
+          HTML
+          cd site
+          git config user.name "DVR Viewer release"; git config user.email "dvr-viewer-release@users.noreply.github.com"
+          git add -A
+          git commit -q -m "DVR Viewer $VERSION"
+          git push -q origin gh-pages
+          # GitHub Pages is turned on once by hand (the workflow's token can't):
+          # Settings > Pages > Deploy from a branch > gh-pages, / (root).
+          echo "Published https://dlfarl2.github.io/${GITHUB_REPOSITORY#*/}/ (if Pages is on for gh-pages)"
+
+      - name: Remove keys
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys" "$RUNNER_TEMP/gnupg"

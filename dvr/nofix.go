@@ -1,0 +1,251 @@
+package dvr
+
+// GPS without a fix. Until its GPS has a fix (for minutes after the van starts, sometimes)
+// or when it loses one, the DVR doesn't leave its position out: it keeps writing the last
+// position it had, unchanged, with a speed of 0, and marks it as a valid position. Shown
+// as it is, the van seems parked while the video shows it driving.
+//
+// Nothing in a packet header tells such a position from a real one (see docs/FORMAT.md),
+// but a stretch of them gives itself away: the position stays exactly the same (a real fix
+// moves a little every second, even standing still, unless the receiver holds it while
+// stopped), the speed is 0, and the van is somewhere else when the stretch ends or was
+// somewhere else just before it began: further than it could get from standing still in
+// the second or so between. Such stretches are left out; a real stop (the receiver holding
+// the position at a red light, say) starts and ends where the van is, and stays. A jump
+// only counts from a real position: the first fix after a stretch without one is often a
+// stop too (the van pulled up while the GPS was still searching), and is kept.
+//
+// The speed can go stale too: after the van stops (or as the fix is lost) the DVR keeps
+// writing the last speed for a few seconds while the position stays put, then drops it to
+// 0. A stretch of noFixStale seconds or more where the van covers under a quarter of the
+// distance its speed says (and the speed is worth counting) is left out as well.
+
+import (
+	"math"
+	"sort"
+	"time"
+)
+
+const (
+	noFixMinRun = 3  // positions in a frozen stretch, at least
+	noFixJump   = 50 // metres between a stretch and the van's position next to it
+	noFixChain  = 10 // seconds between recordings of one drive, at most
+	noFixLook   = 3  // recordings looked through for the van's position on either side
+	noFixSample = 64 // packets between positions read from a recording not yet indexed (about 8 s)
+	noFixStale  = 3  // seconds in a row the speed must disagree with the position
+)
+
+// stale: at b the speed says the van moved much further since a than it did.
+func stale(a, b fixPos) bool {
+	dt := float64(b.T - a.T)
+	if b.Kmh < evMinKmh || dt < 1 || dt > 2 {
+		return false
+	}
+	moved := metres(a, b) / dt * 3.6 // km/h
+	return moved < math.Max(5, 0.25*float64(b.Kmh))
+}
+
+// fixPos is a position, for these checks.
+type fixPos struct {
+	T        int64 // unix seconds (recorder clock)
+	Lat, Lon float64
+	Kmh      int
+}
+
+func metres(a, b fixPos) float64 {
+	dy := (b.Lat - a.Lat) * 111320
+	dx := (b.Lon - a.Lon) * 111320 * math.Cos(a.Lat*math.Pi/180)
+	return math.Hypot(dx, dy)
+}
+
+// noFix marks the positions of pts that are frozen stretches without a fix. before and
+// after are where the van was before and after pts (from the drive's other recordings), or
+// nil if unknown: they are searched for the first position that differs from a stretch.
+func noFix(pts []fixPos, before, after []fixPos) []bool {
+	drop := make([]bool, len(pts))
+	for i := 0; i < len(pts); {
+		j := i
+		for j+1 < len(pts) && pts[j+1].Lat == pts[i].Lat && pts[j+1].Lon == pts[i].Lon && pts[j+1].Kmh == 0 {
+			j++
+		}
+		if pts[i].Kmh == 0 && j-i+1 >= noFixMinRun {
+			at := pts[i]
+			moved := func(q fixPos) bool { return q.Lat != at.Lat || q.Lon != at.Lon }
+			var in, out *fixPos
+			if i > 0 {
+				if !drop[i-1] { // a jump from a position without a fix tells nothing
+					in = &pts[i-1]
+				}
+			} else if len(before) > 0 {
+				bad := noFix(before, nil, nil)
+				for k := len(before) - 1; k >= 0; k-- { // latest first
+					if moved(before[k]) {
+						if !bad[k] {
+							in = &before[k]
+						}
+						break
+					}
+				}
+			}
+			if j+1 < len(pts) {
+				out = &pts[j+1]
+			} else {
+				for k := range after {
+					if moved(after[k]) {
+						out = &after[k]
+						break
+					}
+				}
+			}
+			if (in != nil && metres(*in, at) > noFixJump) || (out != nil && metres(at, *out) > noFixJump) {
+				for k := i; k <= j; k++ {
+					drop[k] = true
+				}
+			}
+		}
+		i = j + 1
+	}
+	for i := 1; i < len(pts); {
+		j := i
+		for j < len(pts) && stale(pts[j-1], pts[j]) {
+			j++
+		}
+		if j-i >= noFixStale {
+			for k := i; k < j; k++ {
+				drop[k] = true
+			}
+		}
+		i = max(j, i+1)
+	}
+	return drop
+}
+
+// dropNoFix leaves r's frozen stretches out of pts.
+func (s *Server) dropNoFix(c *Card, r *Recording, pts []TrackPoint) []TrackPoint {
+	if len(pts) < noFixMinRun {
+		return pts
+	}
+	fp := make([]fixPos, len(pts))
+	for i, p := range pts {
+		fp[i] = fixPos{T: r.Start.Unix() + int64(p.Offset), Lat: p.Lat, Lon: p.Lon, Kmh: p.Speed}
+	}
+	var before, after []fixPos
+	frozenStart := fp[0].Kmh == 0 && fp[1].Lat == fp[0].Lat && fp[1].Lon == fp[0].Lon
+	n := len(fp) - 1
+	frozenEnd := fp[n].Kmh == 0 && fp[n-1].Lat == fp[n].Lat && fp[n-1].Lon == fp[n].Lon
+	if frozenStart {
+		before = s.driveFixes(c, r, -1)
+	}
+	if frozenEnd {
+		after = s.driveFixes(c, r, +1)
+	}
+	drop := noFix(fp, before, after)
+	out := pts[:0:0]
+	for i, p := range pts {
+		if !drop[i] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// driveFixes gives positions from the recordings just before r (dir -1, in time order) or
+// just after it (+1) in the same drive: up to noFixLook recordings, each starting within
+// noFixChain seconds of the last one's end.
+func (s *Server) driveFixes(c *Card, r *Recording, dir int) []fixPos {
+	recs := make([]*Recording, 0, len(c.Recordings))
+	for _, x := range c.Recordings {
+		recs = append(recs, x)
+	}
+	sort.Slice(recs, func(i, j int) bool { return recs[i].Start.Before(recs[j].Start) })
+	at := sort.Search(len(recs), func(i int) bool { return !recs[i].Start.Before(r.Start) })
+	var out []fixPos
+	cur := r
+	for step, k := 0, at+dir; step < noFixLook && k >= 0 && k < len(recs); step, k = step+1, k+dir {
+		nb := recs[k]
+		if nb == r {
+			continue
+		}
+		c.measure(cur)
+		c.measure(nb)
+		var gap time.Duration
+		if dir > 0 {
+			gap = nb.Start.Sub(cur.endTime)
+		} else {
+			gap = cur.Start.Sub(nb.endTime)
+		}
+		if nb.nPackets == 0 || gap < -time.Second || gap > noFixChain*time.Second {
+			break
+		}
+		f := s.recFixes(c, nb, dir)
+		if dir > 0 {
+			out = append(out, f...)
+		} else {
+			out = append(f, out...)
+		}
+		cur = nb
+	}
+	return out
+}
+
+// recFixes gives a recording's positions: from the place index when it has them,
+// otherwise a sample read from the card (every noFixSample packets: about 40 reads).
+func (s *Server) recFixes(c *Card, r *Recording, dir int) []fixPos {
+	if x := s.index(); x != nil {
+		x.mu.RLock()
+		ir := x.recs[recKey(r)]
+		x.mu.RUnlock()
+		if ir != nil {
+			out := make([]fixPos, ir.n())
+			for k := range out {
+				t, lat, lon, kmh := ir.at(k)
+				out[k] = fixPos{T: t, Lat: lat, Lon: lon, Kmh: kmh}
+			}
+			return out
+		}
+	}
+	var out []fixPos
+	for n := 0; n*noFixSample < r.nPackets; n++ {
+		i := n * noFixSample
+		if dir < 0 {
+			i = r.nPackets - 1 - i
+		}
+		h, err := c.readSectors(uint64(r.StartSector)+uint64(i)*packetSectors, 1)
+		if err != nil {
+			break
+		}
+		t, ok := parseTime(h[2:8])
+		lat, lon, kmh, _, ok2 := parseGPS(h)
+		if ok && ok2 {
+			out = append(out, fixPos{T: t.Unix(), Lat: lat, Lon: lon, Kmh: kmh})
+		}
+	}
+	if dir < 0 {
+		for a, b := 0, len(out)-1; a < b; a, b = a+1, b-1 {
+			out[a], out[b] = out[b], out[a]
+		}
+	}
+	return out
+}
+
+// dropNoFix leaves a recording's frozen stretches out of its indexed positions (only those
+// shown by the recording itself: its neighbours are checked when a track is asked for).
+func (r *idxRec) dropNoFix() {
+	n := r.n()
+	if n < noFixMinRun {
+		return
+	}
+	fp := make([]fixPos, n)
+	for k := range fp {
+		t, lat, lon, kmh := r.at(k)
+		fp[k] = fixPos{T: t, Lat: lat, Lon: lon, Kmh: kmh}
+	}
+	drop := noFix(fp, nil, nil)
+	p := r.P[:0]
+	for k := 0; k < n; k++ {
+		if !drop[k] {
+			p = append(p, r.P[k*idxW:k*idxW+idxW]...)
+		}
+	}
+	r.P = p
+}

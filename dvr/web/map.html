@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DVR Viewer map</title>
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="mapwin.css">
+</head>
+<body>
+<header class="bar">
+  <div class="title"><b id="title">DVR Viewer</b> <span id="sub"></span></div>
+  <span class="now" id="now"></span>
+  <span class="views" id="views" role="group" aria-label="Map view">
+    <button type="button" data-view="drive">Drive</button><button type="button" data-view="rec">Recording</button><button type="button" data-view="close">Close</button>
+  </span>
+  <button type="button" id="recenter" class="recenter" hidden>Re-centre</button>
+</header>
+<div id="map"></div>
+<div class="note" id="note">Connecting to DVR Viewer…</div>
+<script src="leaflet.js"></script>
+<script src="mapwin.js"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Lets DVR Viewer open the DVR's SD card read-only after the user enters a password.
+     Only the card-opening mode of dvr-viewer is allowed: it opens a disk read-only, passes it back to
+     the app and exits. -->
+<policyconfig>
+  <action id="com.dlfarl2.dvrviewer.read-card">
+    <description>Read the DVR SD card</description>
+    <description xml:lang="es">Leer la tarjeta SD del DVR</description>
+    <description xml:lang="fr">Lire la carte SD du DVR</description>
+    <description xml:lang="de">SD-Karte des DVR lesen</description>
+    <description xml:lang="pt_BR">Ler o cartão SD do DVR</description>
+    <description xml:lang="zh_CN">读取 DVR 的 SD 卡</description>
+    <description xml:lang="zh_TW">讀取 DVR 的 SD 卡</description>
+    <description xml:lang="ja">DVR の SD カードを読み込む</description>
+    <description xml:lang="ru">Чтение SD-карты видеорегистратора</description>
+    <message>DVR Viewer needs your password to read the DVR's SD card. It only reads the card; nothing on it is changed.</message>
+    <message xml:lang="es">DVR Viewer necesita tu contraseña para leer la tarjeta SD del DVR. Solo lee la tarjeta; no cambia nada en ella.</message>
+    <message xml:lang="fr">DVR Viewer a besoin de votre mot de passe pour lire la carte SD du DVR. Elle est seulement lue ; rien n'y est modifié.</message>
+    <message xml:lang="de">DVR Viewer benötigt Ihr Passwort, um die SD-Karte des DVR zu lesen. Die Karte wird nur gelesen; auf ihr wird nichts verändert.</message>
+    <message xml:lang="pt_BR">O DVR Viewer precisa da sua senha para ler o cartão SD do DVR. Ele só lê o cartão; nada nele é alterado.</message>
+    <message xml:lang="zh_CN">DVR Viewer 需要你的密码才能读取 DVR 的 SD 卡。它只读取存储卡，不会更改卡上的任何内容。</message>
+    <message xml:lang="zh_TW">DVR Viewer 需要你的密碼才能讀取 DVR 的 SD 卡。它只會讀取記憶卡，不會變更卡上的任何內容。</message>
+    <message xml:lang="ja">DVR Viewer が DVR の SD カードを読み込むにはパスワードが必要です。読み込むだけで、カードの内容は一切変更しません。</message>
+    <message xml:lang="ru">Чтобы DVR Viewer мог прочитать SD-карту видеорегистратора, нужен пароль. Программа только читает карту и ничего на ней не меняет.</message>
+    <icon_name>dvr-viewer</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/dvr-viewer</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--open-card</annotate>
+  </action>
+  <action id="com.dlfarl2.dvrviewer.update">
+    <description>Update DVR Viewer</description>
+    <description xml:lang="es">Actualizar DVR Viewer</description>
+    <description xml:lang="fr">Mettre à jour DVR Viewer</description>
+    <description xml:lang="de">DVR Viewer aktualisieren</description>
+    <description xml:lang="pt_BR">Atualizar o DVR Viewer</description>
+    <description xml:lang="zh_CN">更新 DVR Viewer</description>
+    <description xml:lang="zh_TW">更新 DVR Viewer</description>
+    <description xml:lang="ja">DVR Viewer をアップデート</description>
+    <description xml:lang="ru">Обновление DVR Viewer</description>
+    <message>DVR Viewer needs your password to install its update.</message>
+    <message xml:lang="es">DVR Viewer necesita tu contraseña para instalar su actualización.</message>
+    <message xml:lang="fr">DVR Viewer a besoin de votre mot de passe pour installer sa mise à jour.</message>
+    <message xml:lang="de">DVR Viewer benötigt Ihr Passwort, um das Update zu installieren.</message>
+    <message xml:lang="pt_BR">O DVR Viewer precisa da sua senha para instalar a atualização.</message>
+    <message xml:lang="zh_CN">DVR Viewer 需要你的密码才能安装更新。</message>
+    <message xml:lang="zh_TW">DVR Viewer 需要你的密碼才能安裝更新。</message>
+    <message xml:lang="ja">DVR Viewer がアップデートをインストールするにはパスワードが必要です。</message>
+    <message xml:lang="ru">Чтобы DVR Viewer мог установить обновление, нужен пароль.</message>
+    <icon_name>dvr-viewer</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/dvr-viewer</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--update-package</annotate>
+  </action>
+</policyconfig>

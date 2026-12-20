@@ -1,0 +1,482 @@
+package dvr
+
+// Reader for Teswell-format MDVR SD cards (as used by DvrPlayer V2.37).
+//
+// Layout (all sector numbers are 512-byte sectors from the start of the card):
+//   - Master header at sector 20480000. Bytes 0-6 = "Teswell".
+//     Byte 511 = storage mode. Mode 1: file-table sector = u32 @36, file count = u16 @44.
+//     Mode 2: file-table sector = u32 @64, file count = u16 @80.
+//   - File table: one 32-byte entry per recording.
+//     [3] type (1 = encrypted, skipped), [4..5] camera bitmask,
+//     [6..11] start time (year-1900, month, day, hour, minute, second),
+//     [12..15] start sector (LE), [16..19] end sector (LE, 0 while still recording),
+//     [20..27] vehicle/plate label.
+//   - Recording data: consecutive 64 KiB packets (128 sectors). Packet header (64 bytes):
+//     [0..1] sequence, [2..7] time, [8] camera index (0-based),
+//     [10..11] audio byte count (LE). Video (H.264 Annex B) = bytes [64 : 65536-audio].
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"sort"
+	"sync"
+	"time"
+)
+
+const (
+	sectorSize    = 512
+	headerSector  = 20480000
+	packetSize    = 64 * 1024
+	packetSectors = packetSize / sectorSize
+	packetHdrLen  = 64
+	maxRecHours   = 12
+)
+
+var errNotTeswell = errors.New("no Teswell DVR data found on this source")
+
+type Recording struct {
+	ID          int       `json:"id"`
+	Start       time.Time `json:"-"`
+	StartText   string    `json:"start"`
+	Day         string    `json:"day"`
+	Cameras     []int     `json:"cameras"` // 0-based camera indexes
+	StartSector uint32    `json:"-"`
+	EndSector   uint32    `json:"-"` // 0 = unknown (still recording when the card was removed)
+	Label       string    `json:"label,omitempty"`
+	// Kind is the recording type from the recording list: 1 normal, 2 alarm (G-sensor,
+	// speed limit or motion), 3 cut short by a power failure (see docs/FORMAT.md).
+	Kind int `json:"kind"`
+
+	once     sync.Once
+	nPackets int       // number of 64 KiB packets in this recording
+	endTime  time.Time // time of the last packet
+}
+
+type Card struct {
+	Path       string
+	f          DiskReader
+	Recordings []*Recording
+	byID       map[int]*Recording
+	header     []byte // the master header sector (storage mode 1 holds the log and report pointers)
+}
+
+func OpenCard(path string) (*Card, error) {
+	f, err := OpenSource(path)
+	if err != nil {
+		return nil, err
+	}
+	return NewCard(f, path)
+}
+
+// NewCard reads the recording list from an already opened source. name is shown to the
+// user. On error the source is closed.
+func NewCard(f DiskReader, name string) (*Card, error) {
+	c := &Card{Path: name, f: f, byID: map[int]*Recording{}}
+	if err := c.loadIndex(); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return c, nil
+}
+
+func (c *Card) Close() {
+	c.f.Close()
+	// What was kept from it in memory (tracks, the DVR log, video facts).
+	for _, r := range c.Recordings {
+		trackCache.Delete(r)
+	}
+	logCache.Delete(c)
+	factsCache.Delete(c)
+}
+
+// readSectors reads whole sectors; offsets and lengths stay sector-aligned so the
+// same code works on raw devices (/dev/rdiskN, \\.\PhysicalDriveN) and image files.
+func (c *Card) readSectors(sector uint64, count int) ([]byte, error) {
+	buf := make([]byte, count*sectorSize)
+	n, err := c.f.ReadAt(buf, int64(sector)*sectorSize)
+	if n == len(buf) {
+		return buf, nil
+	}
+	if err == nil {
+		err = errors.New("short read")
+	}
+	return buf[:n], err
+}
+
+func HasTeswellHeader(path string) (bool, error) {
+	f, err := OpenSource(path)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	return IsTeswell(f)
+}
+
+// IsTeswell reports whether an opened disk holds a Teswell DVR card.
+func IsTeswell(f io.ReaderAt) (bool, error) {
+	buf := make([]byte, sectorSize)
+	if _, err := f.ReadAt(buf, headerSector*sectorSize); err != nil {
+		return false, err
+	}
+	return string(buf[:7]) == "Teswell", nil
+}
+
+func (c *Card) loadIndex() error {
+	h, err := c.readSectors(headerSector, 1)
+	if err != nil {
+		return fmt.Errorf("could not read the DVR header: %w", err)
+	}
+	if string(h[:7]) != "Teswell" {
+		return errNotTeswell
+	}
+	c.header = h
+	var tableSector uint32
+	var count int
+	switch h[511] {
+	case 1:
+		tableSector = binary.LittleEndian.Uint32(h[36:])
+		count = int(binary.LittleEndian.Uint16(h[44:]))
+	case 2:
+		tableSector = binary.LittleEndian.Uint32(h[64:])
+		count = int(binary.LittleEndian.Uint16(h[80:]))
+	default:
+		return fmt.Errorf("unsupported storage mode %d", h[511])
+	}
+	// The header's count covers the current pass over the card. After the card fills and
+	// starts recording over itself, entries from the previous pass remain in the table
+	// right after these; they're still playable unless overwritten, so read on until the
+	// entries stop looking valid. Recordings whose data was overwritten are dropped later.
+	const chunkSectors = 64 // 1024 entries
+	var table []byte
+	for len(table) < 65535*32 {
+		buf, err := c.readSectors(uint64(tableSector)+uint64(len(table)/sectorSize), chunkSectors)
+		if err != nil && len(table) == 0 {
+			return fmt.Errorf("could not read the recording list: %w", err)
+		}
+		table = append(table, buf...)
+		if len(table) < count*32 || err != nil {
+			if err != nil {
+				break
+			}
+			continue
+		}
+		last := table[len(table)-32:]
+		if _, ok := parseTime(last[6:12]); !ok {
+			break
+		}
+	}
+	var maxCurrent uint32
+	for i := 0; (i+1)*32 <= len(table); i++ {
+		e := table[i*32 : i*32+32]
+		t, ok := parseTime(e[6:12])
+		if !ok {
+			if i < count {
+				continue
+			}
+			break // end of the older entries
+		}
+		if e[3] == 1 {
+			continue // encrypted
+		}
+		start := binary.LittleEndian.Uint32(e[12:])
+		end := binary.LittleEndian.Uint32(e[16:])
+		if start <= headerSector || (end != 0 && end < start) {
+			continue
+		}
+		if i < count {
+			if start > maxCurrent {
+				maxCurrent = start
+			}
+		} else if start <= maxCurrent {
+			continue // area since reused by newer recordings
+		}
+		var cams []int
+		for b := 0; b < 8; b++ {
+			if e[4]&(1<<b) != 0 {
+				cams = append(cams, b)
+			}
+			if e[5]&(1<<b) != 0 {
+				cams = append(cams, 8+b)
+			}
+		}
+		sort.Ints(cams)
+		label := string(bytes.TrimRight(bytes.Trim(e[22:28], "\x00"), "\x00"))
+		c.Recordings = append(c.Recordings, &Recording{
+			Start: t, StartSector: start, EndSector: end, Cameras: cams, Label: label, Kind: int(e[2]),
+		})
+	}
+	sort.Slice(c.Recordings, func(i, j int) bool { return c.Recordings[i].Start.Before(c.Recordings[j].Start) })
+	for i, r := range c.Recordings {
+		r.ID = i
+		r.StartText = r.Start.Format("2006-01-02 15:04:05")
+		r.Day = r.Start.Format("2006-01-02")
+		c.byID[i] = r
+	}
+	return nil
+}
+
+func parseTime(b []byte) (time.Time, bool) {
+	y, mo, d, h, mi, s := int(b[0])+1900, int(b[1]), int(b[2]), int(b[3]), int(b[4]), int(b[5])
+	if y < 2000 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || s > 59 {
+		return time.Time{}, false
+	}
+	// Times are the recorder's clock; shown as-is (no time-zone conversion).
+	return time.Date(y, time.Month(mo), d, h, mi, s, 0, time.UTC), true
+}
+
+type packet struct {
+	time   time.Time
+	camera int
+	fps    int
+	video  []byte
+	audio  []byte // G.711 A-law, 8 kHz mono, in 324-byte blocks (4-byte header + 320 samples)
+}
+
+func parsePacket(p []byte) (packet, bool) {
+	if len(p) < packetSize {
+		return packet{}, false
+	}
+	t, ok := parseTime(p[2:8])
+	if !ok {
+		return packet{}, false
+	}
+	audio := int(binary.LittleEndian.Uint16(p[10:]))
+	if audio > packetSize-packetHdrLen {
+		return packet{}, false
+	}
+	fps := int(p[35])
+	if fps < 1 || fps > 60 {
+		fps = 25
+	}
+	return packet{time: t, camera: int(p[8]), fps: fps, video: p[packetHdrLen : packetSize-audio],
+		audio: p[packetSize-audio:]}, true
+}
+
+func (c *Card) readPacket(r *Recording, i int) (packet, bool) {
+	buf, err := c.readSectors(uint64(r.StartSector)+uint64(i)*packetSectors, packetSectors)
+	if err != nil {
+		return packet{}, false
+	}
+	return parsePacket(buf)
+}
+
+// belongs reports whether packet i is valid data for recording r.
+func (c *Card) belongs(r *Recording, i int) (packet, bool) {
+	p, ok := c.readPacket(r, i)
+	if !ok || p.time.Before(r.Start.Add(-time.Minute)) || p.time.After(r.Start.Add(maxRecHours*time.Hour)) {
+		return packet{}, false
+	}
+	return p, true
+}
+
+// measure works out how many packets the recording has and when it ends.
+func (c *Card) measure(r *Recording) {
+	r.once.Do(func() {
+		n := 0
+		if _, ok := c.belongs(r, 0); !ok {
+			// Data no longer there (overwritten, or outside a partial card image).
+		} else if r.EndSector != 0 {
+			n = int((r.EndSector - r.StartSector + 1) / packetSectors)
+		} else {
+			// Still open when the card was removed: gallop forward, then binary search.
+			{
+				lo, hi := 0, 1
+				for hi < 1<<20 {
+					if _, ok := c.belongs(r, hi); !ok {
+						break
+					}
+					lo, hi = hi, hi*2
+				}
+				for hi-lo > 1 {
+					mid := (lo + hi) / 2
+					if _, ok := c.belongs(r, mid); ok {
+						lo = mid
+					} else {
+						hi = mid
+					}
+				}
+				n = lo + 1
+			}
+		}
+		// Back past any unreadable tail packets: a binary search between the first packet
+		// (readable) and the last, so a damaged end entry can't mean millions of reads.
+		if n > 0 {
+			if p, ok := c.belongs(r, n-1); ok {
+				r.endTime = p.time
+			} else {
+				lo, hi := 0, n-1 // lo readable, hi not
+				for hi-lo > 1 {
+					mid := lo + (hi-lo)/2
+					if _, ok := c.belongs(r, mid); ok {
+						lo = mid
+					} else {
+						hi = mid
+					}
+				}
+				n = lo + 1
+				if p, ok := c.belongs(r, lo); ok {
+					r.endTime = p.time
+				} else {
+					n = 0
+				}
+			}
+		}
+		r.nPackets = n
+		if n == 0 {
+			r.endTime = r.Start
+		}
+	})
+}
+
+type RecordingInfo struct {
+	*Recording
+	End       string  `json:"end"`
+	Duration  float64 `json:"duration"`  // seconds
+	Available bool    `json:"available"` // false if the video data is no longer there
+}
+
+func (c *Card) Info(id int) (*RecordingInfo, error) {
+	r, ok := c.byID[id]
+	if !ok {
+		return nil, errors.New("no such recording")
+	}
+	c.measure(r)
+	return &RecordingInfo{Recording: r, End: r.endTime.Format("2006-01-02 15:04:05"),
+		Duration: r.endTime.Sub(r.Start).Seconds(), Available: r.nPackets > 0}, nil
+}
+
+// seekPacket returns the first packet index whose time is >= target.
+func (c *Card) seekPacket(r *Recording, target time.Time) int {
+	lo, hi := 0, r.nPackets
+	for lo < hi {
+		mid := (lo + hi) / 2
+		p, ok := c.readPacket(r, mid)
+		if ok && p.time.Before(target) {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo
+}
+
+var spsCodes = [][]byte{{0, 0, 0, 1, 0x67}, {0, 0, 1, 0x67}}
+
+func findSPS(b []byte) int {
+	best := -1
+	for _, s := range spsCodes {
+		if i := bytes.Index(b, s); i >= 0 && (best < 0 || i < best) {
+			best = i
+		}
+	}
+	return best
+}
+
+// Stream writes the H.264 video of one or more cameras from offset seconds into the
+// recording, read in a single pass over the card. Each camera starts at its own first
+// keyframe. write receives frames:
+//
+//	'S' camera's first frame time ("2006-01-02 15:04:05"), sent before its first 'V'
+//	'V' H.264 data for that camera
+//	'A' recorder audio (A-law, camera 255), once any camera has started
+//
+// onStart is called once, before anything is written, with the time and frame rate of
+// the first camera to start. speed is the playback speed (1 = normal; 2 or 4 send faster).
+func (c *Card) Stream(id int, cameras []int, offset, speed float64, onStart func(time.Time, int) error, write func(kind byte, cam int, b []byte) error) error {
+	r, ok := c.byID[id]
+	if !ok {
+		return errors.New("no such recording")
+	}
+	want := map[int]bool{}
+	for _, cam := range cameras {
+		want[cam] = true
+	}
+	if len(want) == 0 {
+		return errors.New("no camera chosen")
+	}
+	c.measure(r)
+	i := c.seekPacket(r, r.Start.Add(time.Duration(offset*float64(time.Second))))
+	started := map[int]bool{}
+	any := false
+	// Pace the stream: send a 10 s head start, then at most 1.5x real time (or a little
+	// faster than the playback speed), so the browser isn't flooded with the whole
+	// recording at once.
+	rate := math.Max(1.5, speed*1.25)
+	var firstTime time.Time
+	var wallStart time.Time
+	pace := func(t time.Time) {
+		if firstTime.IsZero() {
+			firstTime, wallStart = t, time.Now()
+			return
+		}
+		ahead := t.Sub(firstTime) - 10*time.Second
+		if allowed := time.Duration(float64(time.Since(wallStart)) * rate); ahead > allowed {
+			time.Sleep(time.Duration(float64(ahead-allowed) / rate))
+		}
+	}
+	const batch = 16 // packets per read (1 MiB)
+	for i < r.nPackets {
+		n := batch
+		if i+n > r.nPackets {
+			n = r.nPackets - i
+		}
+		buf, err := c.readSectors(uint64(r.StartSector)+uint64(i)*packetSectors, n*packetSectors)
+		if len(buf) < packetSize {
+			if err != nil && !any {
+				return err
+			}
+			return nil
+		}
+		for k := 0; k+packetSize <= len(buf); k += packetSize {
+			p, ok := parsePacket(buf[k : k+packetSize])
+			if !ok {
+				continue
+			}
+			if want[p.camera] {
+				v := p.video
+				if !started[p.camera] {
+					if s := findSPS(v); s >= 0 {
+						if !any {
+							if err := onStart(p.time, p.fps); err != nil {
+								return err
+							}
+							any = true
+						}
+						started[p.camera] = true
+						if err := write('S', p.camera, []byte(p.time.Format("2006-01-02 15:04:05"))); err != nil {
+							return err
+						}
+						v = v[s:]
+					} else {
+						v = nil
+					}
+				} else {
+					pace(p.time)
+				}
+				if v != nil {
+					if err := write('V', p.camera, v); err != nil {
+						return err
+					}
+				}
+			}
+			// Audio (the recorder's microphone) rides in some cameras' packets; send it
+			// whichever cameras are being watched.
+			if any && len(p.audio) >= 324 {
+				for q := 0; q+324 <= len(p.audio); q += 324 {
+					if err := write('A', 255, p.audio[q+4:q+324]); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		i += n
+	}
+	if !any {
+		return errors.New("no video for this camera at that point")
+	}
+	return nil
+}

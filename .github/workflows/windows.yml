@@ -1,0 +1,41 @@
+name: Windows app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "dvr/**"
+      - "go.mod"
+      - "VERSION"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read # test builds are downloads on the run's page, not releases
+
+jobs:
+  build:
+    # Windows builds of the app need no C compiler, so they're cross-built on Linux.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.mod
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q nsis
+          go install github.com/tc-hib/go-winres@latest
+
+      - name: Build DVRViewer.exe and installer
+        run: desktop/build/build-windows.sh "$GITHUB_RUN_NUMBER"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 3 # test builds: downloaded once, then not needed (storage is limited)
+          name: dvr-viewer-windows
+          path: desktop/dist/windows/*-setup.exe
+          if-no-files-found: error

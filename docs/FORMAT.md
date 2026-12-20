@@ -1,0 +1,197 @@
+# Teswell DVR SD card format
+
+Worked out from a 256 GB card recorded by a 4-camera Teswell MDVR (sold in the US as the
+American Bus Video RSD4FH series), and confirmed against the vendor's DvrPlayer
+V2.37.25.07.29: its web player (`webVideo/server.js` and `index.html`) and, for the
+recording types, log, and G-sensor below, the tables and reads in `DVR_Player.exe`
+itself. All sector numbers are 512-byte sectors from the start of the card. Values marked
+*observed* were seen on the card but not confirmed in the vendor's code.
+
+## Card layout
+
+| Area | Contents |
+|---|---|
+| Partition 1 (FAT32, ~8 GB, "NO NAME") | Empty folders (`video`, `audio`, `picture`, `alarm_*`). No recordings here. |
+| Unpartitioned space after it | All recordings, in the vendor's own format. macOS shows it as "free space". |
+
+## Master header: sector 20480000
+
+| Bytes | Meaning |
+|---|---|
+| 0-6 | `Teswell` |
+| 511 | Storage mode |
+
+- Mode 1: recording-list sector = u32 LE at byte 36, recording count = u16 LE at byte 44
+- Mode 2: recording-list sector = u32 LE at byte 64, recording count = u16 LE at byte 80
+
+Other mode-1 fields (u32 LE sector numbers, *observed*):
+
+| Byte | Points to |
+|---|---|
+| 8 | Start of the recording data |
+| 16 | End of the recording data |
+| 28 | Day index (below) |
+| 60 | Log area (below) |
+| 72 | Queued tracking reports (below) |
+
+## Recording list: 32 bytes per recording
+
+| Bytes | Meaning |
+|---|---|
+| 0-1 | Sequence number |
+| 2 | Recording type (below) |
+| 3 | 1 = encrypted; the vendor player skips these |
+| 4-5 | Camera bitmask (byte 4 bit n = camera n, byte 5 bit n = camera 8+n) |
+| 6-11 | Start time: year-1900, month, day, hour, minute, second (recorder's clock) |
+| 12-15 | Start sector (u32 LE) |
+| 16-19 | End sector (u32 LE); 0 while recording (card removed mid-recording) |
+| 20-27 | Vehicle / plate label |
+
+Recording types (byte 2), as DvrPlayer labels them:
+
+| Value | Meaning |
+|---|---|
+| 0, 1, 6 | Real-time (normal) recording |
+| 2 | Alarm recording: G-sensor, speed limit or motion |
+| 3 | Power failure: the recording cut short when power was lost |
+| 4, 5 | "Record" |
+
+On the card, 1 and 3 were the only values: every drive (98 of 98) ends with a type-3
+recording, and no type-1 recording is followed by a gap. Normal recordings are 4:48 long.
+
+The card is a loop. The header's count covers the current pass; entries from the previous
+pass follow in the same table and stay playable until their sectors are recorded over.
+Observed: 685 current + 751 older entries, about 3 months of normal use on 256 GB.
+
+## Recording data: 64 KiB packets (128 sectors)
+
+| Bytes | Meaning |
+|---|---|
+| 0-1 | Sequence number |
+| 2-7 | Time (same encoding as above) |
+| 8 | Camera index (0-based) |
+| 10-11 | Audio byte count (u16 LE) |
+| 35 | Frame rate |
+| 64 to 65536-audio | Video: H.264 Annex B elementary stream for that camera |
+| last `audio` bytes | Audio: 324-byte blocks = 4-byte header + 320 bytes G.711 A-law, 8 kHz mono (40 ms) |
+
+Packets from all cameras are interleaved. Every packet header also carries the GPS fix
+(same in all cameras' packets):
+
+| Bytes | Meaning |
+|---|---|
+| 12-20 | Latitude `DDMM.MMMM` (ASCII), byte 21 `N`/`S` |
+| 22-31 | Longitude `DDDMM.MMMM` (ASCII), byte 32 `E`/`W` |
+| 34 | Speed, km/h (checked against distance travelled between fixes) |
+| 51 | Heading / 2, degrees clockwise from north |
+| 52, 53, 54 | G-sensor, signed bytes (int8) |
+| 36-43 | Vehicle label (as in the recording list) |
+| 48 | *Observed*: usually 0, now and then 100; meaning unknown |
+
+G-sensor: DvrPlayer reads bytes 52-54 as signed values and plots them as three series in
+its G-sensor graph. *Observed*: byte 54 sits around +11 (gravity, so roughly 0.1 g per
+step), byte 52 rises when braking and falls when accelerating (forward/back), and byte 53
+rises in turns (sideways). The units are not stated where the vendor code reads them.
+
+*Checked against the GPS* (12 hours of driving, one card): byte 52 follows the GPS's
+forward acceleration at about 11.1 steps per g (gravity on byte 54: 11.4 steps), positive
+when slowing, about 2 s ahead of the GPS speed (which lags); when it showed 0.3 g for 2 s
+the GPS speed fell within a few seconds 88% of the time. Byte 53 reads far lower than the
+GPS's sideways estimate (about 0.16 g where the GPS says 0.4 g or more) but is steady on
+straight roads (sd 0.02 g); it read negative when turning right. The offsets depend on how
+the recorder is mounted and the road's slope: take the median while driving as zero.
+
+GPS without a fix (*observed*): the DVR keeps writing the last position, unchanged, with a
+speed of 0 (for minutes after starting, sometimes) and marks it valid; nothing in the header
+tells it apart. After stopping or losing the fix it can also repeat the last speed for a
+few seconds while the position stays put, then write 0. See `dvr/nofix.go`.
+ Observed streams: three 1920x1080 cameras and one 1280x720 camera at
+25 fps; audio only in camera 1's packets.
+
+To play one camera: walk the packets from the start sector, keep those whose byte 8
+matches, and start output at the first SPS (`00 00 00 01 67`).
+
+## Export
+
+Exports rebuild each camera's frames from the packets (splitting NAL units on start codes,
+starting each recording at its first SPS and dropping the possibly cut-off last NAL unit)
+and write them unchanged into a QuickTime file (`mov.go`), with the A-law audio decoded to
+16-bit PCM. Audio is taken from every packet that carries it, so it is added to any
+camera's export.
+
+## Day index: sector at header byte 28 (*observed*)
+
+32 bytes per day with recordings: sequence number (u16 LE), date (year-1900, month, day),
+the first recording's sequence number (u16 LE, byte 6), its start sector (u32 LE, byte 8)
+and the vehicle label (bytes 15-30).
+
+## Log: area at header byte 60
+
+The first sector is a header (*observed*: u16 1, u16 1, u16 next write position, u16
+capacity 4800, u32 first log sector, u32 last log sector); the log follows, 32 bytes per
+entry, used as a loop.
+
+| Bytes | Meaning |
+|---|---|
+| 0-1 | Sequence number |
+| 2-7 | Time (same encoding as the recording list) |
+| 8-9 | Channel (u16 LE), shown as a number by DvrPlayer |
+| 10 | Message (below) |
+| 11 | Category: the recording type in force (0 manual, 1 real-time, 2 alarm, 3 power failure, 4 video stream error, 5 bad block, 6 real-time alarm, 7 timed, 9 one-key alarm, 16 overspeed alarm) |
+| 12-31 | Extra data; meaning unknown |
+
+Messages (byte 10), from DvrPlayer's log view:
+
+| # | Message | # | Message |
+|---|---|---|---|
+| 1 | Open device | 25 | User query |
+| 2 | Start record | 26 | User info modify |
+| 3 | Stop record | 27 | Recording search |
+| 4 | Video loss | 28 | Playback channel |
+| 5 | Intruder alarm | 29 | Clear log |
+| 6 | Input alarm | 30 | Backup recording channel |
+| 7 | HDD fail | 31 | Manual alarm on |
+| 8 | Network module fails to run | 32 | Manual alarm off |
+| 9 | System error | 33-35 | Main app upgrade starts / failed / successful |
+| 10 | System reset | 36-38 | MCU upgrade starts / failed / successful |
+| 11 | TAX485 OK | 39-41 | Line files upgrade starts / failed / successful |
+| 12 | USB plug | 42 | ACC off |
+| 13 | USB unplug | 43 | 4G power off |
+| 14 | TAX485 fail | 44 | 4G start OK |
+| 15 | TAX485 set time | 45 | SIM card detected |
+| 16 | Video input OK | 46 | No SIM card detected |
+| 17 | GPS position OK | 47 | GPS power (with text) |
+| 18 | Network connect OK | | |
+| 19 | Network connect fail | | |
+| 20 | HDD bad reboot | | |
+| 21-24 | Web login in / out, web parameters set / get | | |
+
+*Observed* on the card: each start-up logs video loss (on the unconnected camera), open
+device and start record; while driving, 4G power off / 4G start OK / SIM card detected
+repeat every 203 s. No stop-record entries: power is simply cut.
+
+## Queued tracking reports: area at header byte 72 (*observed*)
+
+The DVR keeps JT/T 808 location reports for a tracking server here, whether or not it can
+send them (the card's DVR had no SIM). After a header sector and one empty sector, each
+512-byte sector holds one report: a u16 big-endian length, then a JT/T 808 "location
+information" body (all big-endian):
+
+| Bytes | Meaning |
+|---|---|
+| 0-3 | Alarm flags (JT/T 808 bits, e.g. 0x2 overspeed, 0x80 power under-voltage, 0x800 camera fault) |
+| 4-7 | Status flags (bit 0 ACC, bit 1 located, bit 2 south, bit 3 west) |
+| 8-11 | Latitude, millionths of a degree |
+| 12-15 | Longitude, millionths of a degree |
+| 16-17 | Altitude, m |
+| 18-19 | Speed, 0.1 km/h |
+| 20-21 | Heading, degrees |
+| 22-27 | Time, BCD YYMMDDhhmmss (recorder's clock) |
+| 28- | Extra items: id (1 byte), length (1 byte), value |
+
+Extra items seen: 0x01 mileage, 0x14 video alarm flags, 0x15 video signal lost (camera
+bitmask), 0x16 video blocked (camera bitmask), 0x17 storage fault (bitmask), 0x25 vehicle
+signals, 0x2A IO status, 0x30 mobile signal, 0x31 satellites in use.
+
+The positions match the GPS in the recordings at the same moment. They outlast the video:
+on the card, about 420,000 reports covered 7.5 months while the recordings covered under 2.
