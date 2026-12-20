@@ -233,7 +233,7 @@ I18N.messages['zh-Hant'] = {
   "set.tileLabel": "圖磚位址（{z}/{x}/{y} 會自動填入；多個圖層以 | 分隔）",
   "set.secUpdates": "更新",
   "set.updAuto": "自動檢查更新",
-  "set.updTesting": "包含測試版（alpha、beta、候選版）",
+  "set.updTesting": "包含測試版（beta、候選版）",
   "set.checkNow": "立即檢查",
   "set.sumAllCams": "所有攝影機",
   "set.sumClockNone": "依記錄",

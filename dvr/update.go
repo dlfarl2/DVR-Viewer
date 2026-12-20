@@ -2,7 +2,7 @@ package dvr
 
 // Update checks. Each release publishes signed update information on the releases site:
 //   <UpdateURL>/stable.json   newest release
-//   <UpdateURL>/testing.json  newest release or test version (alpha, beta, rc)
+//   <UpdateURL>/testing.json  newest release or test version (beta, rc)
 // Each file is {"payload": base64(JSON), "signature": base64(Ed25519 signature of the
 // payload)}. The payload names the version, its release page and, per kind of install, the
 // file to download with its SHA-256. The app trusts only information signed with the
@@ -208,7 +208,7 @@ func sign(n int) int {
 	return 0
 }
 
-// IsTestVersion: alpha, beta, rc or development builds.
+// IsTestVersion: beta, rc or development builds (older alpha versions count too).
 func IsTestVersion(v string) bool {
 	s, ok := parseVersion(v)
 	return !ok || len(s.pre) > 0

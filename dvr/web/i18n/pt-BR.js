@@ -233,7 +233,7 @@ I18N.messages['pt-BR'] = {
   "set.tileLabel": "Endereço dos blocos ({z}/{x}/{y} são preenchidos; várias camadas separadas por |)",
   "set.secUpdates": "Atualizações",
   "set.updAuto": "Procurar atualizações automaticamente",
-  "set.updTesting": "Incluir versões de teste (alfa, beta, candidatas)",
+  "set.updTesting": "Incluir versões de teste (beta, candidatas)",
   "set.checkNow": "Verificar agora",
   "set.sumAllCams": "Todas as câmeras",
   "set.sumClockNone": "Como gravado",

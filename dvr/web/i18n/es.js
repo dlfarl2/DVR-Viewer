@@ -233,7 +233,7 @@ I18N.messages.es = {
   "set.tileLabel": "Dirección de mosaicos ({z}/{x}/{y} se rellenan; varias capas separadas por |)",
   "set.secUpdates": "Actualizaciones",
   "set.updAuto": "Buscar actualizaciones automáticamente",
-  "set.updTesting": "Incluir versiones de prueba (alfa, beta, candidatas)",
+  "set.updTesting": "Incluir versiones de prueba (beta, candidatas)",
   "set.checkNow": "Comprobar ahora",
   "set.sumAllCams": "Todas las cámaras",
   "set.sumClockNone": "Tal como se grabó",

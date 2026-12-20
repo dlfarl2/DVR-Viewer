@@ -233,7 +233,7 @@ I18N.messages.fr = {
   "set.tileLabel": "Adresse des tuiles ({z}/{x}/{y} sont remplis ; plusieurs couches séparées par |)",
   "set.secUpdates": "Mises à jour",
   "set.updAuto": "Rechercher automatiquement les mises à jour",
-  "set.updTesting": "Inclure les versions de test (alpha, bêta, versions candidates)",
+  "set.updTesting": "Inclure les versions de test (bêta, versions candidates)",
   "set.checkNow": "Vérifier maintenant",
   "set.sumAllCams": "Toutes les caméras",
   "set.sumClockNone": "Telle qu'enregistrée",

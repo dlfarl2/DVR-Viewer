@@ -233,7 +233,7 @@ I18N.messages.ja = {
   "set.tileLabel": "タイルアドレス（{z}/{x}/{y} は自動で埋められます。複数のレイヤーは | で区切ります）",
   "set.secUpdates": "アップデート",
   "set.updAuto": "アップデートを自動で確認",
-  "set.updTesting": "テスト版を含める（アルファ、ベータ、リリース候補）",
+  "set.updTesting": "テスト版を含める（ベータ、リリース候補）",
   "set.checkNow": "今すぐ確認",
   "set.sumAllCams": "すべてのカメラ",
   "set.sumClockNone": "記録どおり",

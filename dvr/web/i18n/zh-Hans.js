@@ -233,7 +233,7 @@ I18N.messages['zh-Hans'] = {
   "set.tileLabel": "瓦片地址（{z}/{x}/{y} 会被自动填入；多个图层用 | 分隔）",
   "set.secUpdates": "更新",
   "set.updAuto": "自动检查更新",
-  "set.updTesting": "包括测试版（alpha、beta、候选版）",
+  "set.updTesting": "包括测试版（beta、候选版）",
   "set.checkNow": "立即检查",
   "set.sumAllCams": "所有摄像头",
   "set.sumClockNone": "按记录",

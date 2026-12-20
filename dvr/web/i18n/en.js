@@ -246,7 +246,7 @@ I18N.messages.en = {
   'set.tileLabel': 'Tile address ({z}/{x}/{y} are filled in; several layers separated by |)',
   'set.secUpdates': 'Updates',
   'set.updAuto': 'Check for updates automatically',
-  'set.updTesting': 'Include test versions (alpha, beta, release candidates)',
+  'set.updTesting': 'Include test versions (beta, release candidates)',
   'set.checkNow': 'Check now',
   'set.sumAllCams': 'All cameras',
   'set.sumClockNone': 'As recorded',

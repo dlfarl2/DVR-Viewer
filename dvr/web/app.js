@@ -2430,7 +2430,7 @@ window.dvrBack = () => {
 
 // ---------- updates ----------
 // Checks the releases page's signed update information: at start and every day while open.
-// Test versions (alpha/beta/rc) are offered when chosen in Settings, by default only to
+// Test versions (beta/rc) are offered when chosen in Settings, by default only to
 // copies that are themselves test versions. Development builds don't check by themselves.
 const updAuto = () => localStorage.getItem('updAuto') !== 'off';
 const updTesting = () => { const v = localStorage.getItem('updTesting'); return v ? v === 'on' : state.testVersion; };

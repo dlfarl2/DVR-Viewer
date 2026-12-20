@@ -233,7 +233,7 @@ I18N.messages.de = {
   "set.tileLabel": "Kachel-Adresse ({z}/{x}/{y} werden eingesetzt; mehrere Ebenen durch | getrennt)",
   "set.secUpdates": "Updates",
   "set.updAuto": "Automatisch nach Updates suchen",
-  "set.updTesting": "Testversionen einbeziehen (Alpha, Beta, Release Candidates)",
+  "set.updTesting": "Testversionen einbeziehen (Beta, Release Candidates)",
   "set.checkNow": "Jetzt prüfen",
   "set.sumAllCams": "Alle Kameras",
   "set.sumClockNone": "Wie aufgezeichnet",
