@@ -194,7 +194,6 @@ I18N.messages['zh-Hant'] = {
   "src.searching": "正在搜尋…",
   "src.or": "或",
   "src.openFile": "開啟記憶卡映像檔…",
-  "src.openFolder": "開啟記憶卡映像資料夾…",
   "src.pathLabel": "記憶卡映像檔或磁碟路徑",
   "src.open": "開啟",
   "src.close": "關閉",

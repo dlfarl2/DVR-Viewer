@@ -159,9 +159,7 @@ the computer asks first:
 The permission is only used to open the card for reading.
 
 To open a **card image** instead, use **Open card image file…** in the same dialog
-(**File → Open SD Card / Image…**, or Ctrl+O / ⌘O). **Open card image folder…** opens a
-partial copy of a card made with the developer tools (see
-[docs/DEVELOPING.md](docs/DEVELOPING.md)); most people won't need it.
+(**File → Open SD Card / Image…**, or Ctrl+O / ⌘O).
 
 ### Watching
 

@@ -194,7 +194,6 @@ I18N.messages['zh-Hans'] = {
   "src.searching": "正在查找…",
   "src.or": "或",
   "src.openFile": "打开存储卡映像文件…",
-  "src.openFolder": "打开存储卡映像文件夹…",
   "src.pathLabel": "存储卡映像文件或磁盘路径",
   "src.open": "打开",
   "src.close": "关闭",

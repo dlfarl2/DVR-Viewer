@@ -194,7 +194,6 @@ I18N.messages['pt-BR'] = {
   "src.searching": "Procurando…",
   "src.or": "ou",
   "src.openFile": "Abrir arquivo de imagem do cartão…",
-  "src.openFolder": "Abrir pasta de imagem do cartão…",
   "src.pathLabel": "Arquivo de imagem do cartão ou caminho do disco",
   "src.open": "Abrir",
   "src.close": "Fechar",

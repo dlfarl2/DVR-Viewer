@@ -194,7 +194,6 @@ I18N.messages.de = {
   "src.searching": "Suche läuft …",
   "src.or": "oder",
   "src.openFile": "Kartenabbild-Datei öffnen …",
-  "src.openFolder": "Kartenabbild-Ordner öffnen …",
   "src.pathLabel": "Kartenabbild-Datei oder Laufwerkspfad",
   "src.open": "Öffnen",
   "src.close": "Schließen",

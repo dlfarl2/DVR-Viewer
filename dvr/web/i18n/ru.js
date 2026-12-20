@@ -206,7 +206,6 @@ I18N.messages.ru = {
   'src.searching': 'Поиск…',
   'src.or': 'или',
   'src.openFile': 'Открыть файл образа карты…',
-  'src.openFolder': 'Открыть папку образа карты…',
   'src.pathLabel': 'Файл образа карты или путь к диску',
   'src.open': 'Открыть',
   'src.close': 'Закрыть',

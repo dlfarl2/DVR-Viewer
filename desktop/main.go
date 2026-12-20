@@ -122,6 +122,10 @@ func main() {
 	file.AddText("Open SD Card / Image…", keys.CmdOrCtrl("o"), func(*menu.CallbackData) {
 		wr.WindowExecJS(ctx, `typeof openSourceDialog === 'function' && openSourceDialog('')`)
 	})
+	// For the developer tools' partial card images; not in the open dialog.
+	file.AddText("Open Card Image Folder…", nil, func(*menu.CallbackData) {
+		wr.WindowExecJS(ctx, `typeof openCardFolder === 'function' && openCardFolder()`)
+	})
 	if !isMac {
 		file.AddSeparator()
 		file.AddText("Quit", keys.CmdOrCtrl("q"), func(*menu.CallbackData) { wr.Quit(ctx) })

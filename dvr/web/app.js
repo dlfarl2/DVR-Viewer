@@ -244,7 +244,9 @@ $('changeSourceBtn').onclick = () => openSourceDialog('');
 $('detectBtn').onclick = () => trySource(() => api('/api/detect'));
 $('openPathBtn').onclick = () => trySource(() => api('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: $('pathInput').value.trim() }) }));
 $('chooseFileBtn').onclick = () => trySource(() => chooseSource(false));
-$('chooseFolderBtn').onclick = () => trySource(() => chooseSource(true));
+// A partial card image folder (made with the developer tools) is opened from the desktop
+// app's File menu only, so the dialog shows users just the card and image files.
+function openCardFolder() { openSourceDialog(''); trySource(() => chooseSource(true)); }
 $('pathInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('openPathBtn').click(); } });
 
 // ---------- recording list ----------

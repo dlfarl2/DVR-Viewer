@@ -206,7 +206,6 @@ I18N.messages.en = {
   'src.searching': 'Searching…',
   'src.or': 'or',
   'src.openFile': 'Open card image file…',
-  'src.openFolder': 'Open card image folder…',
   'src.pathLabel': 'Card image file or disk path',
   'src.open': 'Open',
   'src.close': 'Close',

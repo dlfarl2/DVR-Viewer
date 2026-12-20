@@ -194,7 +194,6 @@ I18N.messages.ja = {
   "src.searching": "検索しています…",
   "src.or": "または",
   "src.openFile": "カードのイメージファイルを開く…",
-  "src.openFolder": "カードのイメージフォルダを開く…",
   "src.pathLabel": "カードのイメージファイルまたはディスクのパス",
   "src.open": "開く",
   "src.close": "閉じる",

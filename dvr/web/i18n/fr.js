@@ -194,7 +194,6 @@ I18N.messages.fr = {
   "src.searching": "Recherche…",
   "src.or": "ou",
   "src.openFile": "Ouvrir un fichier image de carte…",
-  "src.openFolder": "Ouvrir un dossier image de carte…",
   "src.pathLabel": "Fichier image de la carte ou chemin du disque",
   "src.open": "Ouvrir",
   "src.close": "Fermer",

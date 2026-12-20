@@ -243,7 +243,9 @@ USB mass-storage commands, strictly read-only. Requires Android 10 or newer.
 Card copies contain private video, audio and GPS positions, so they are **not** kept in
 this repository (`.gitignore` excludes `*.bin`, `*.img` and `dvr-manifest.txt`). To test
 without the card, make a partial card image: copy pieces of a card with `dd` into a folder
-and list them in `dvr-manifest.txt` (format in `source.go` and `docs/FORMAT.md`).
+and list them in `dvr-manifest.txt` (format in `source.go` and `docs/FORMAT.md`). Open the
+folder with **File → Open Card Image Folder…** in the desktop app (it isn't in the open
+dialog), or give its path to `dvrv`.
 
 ### Making a test SD card
 
