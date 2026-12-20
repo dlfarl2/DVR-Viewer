@@ -204,7 +204,7 @@ I18N.messages['zh-Hans'] = {
   "set.language": "语言",
   "set.langAuto": "自动：{lang}",
   "set.mph": "使用英里和 mph（否则为公里和 km/h）",
-  "set.langNote": "译文可能有误，欢迎在 DVR Viewer 发布页面提出建议。",
+  "set.langNote": "译文可能有误，欢迎在 DVR Viewer 的 GitHub 页面（Issues）提出建议。",
   "set.noFont": "此设备无法显示{lang}（缺少字体），因此显示英文。",
   "set.secCams": "显示的摄像头",
   "set.camsHelp": "隐藏未连接的摄像头。此浏览器或应用会记住这些设置。",

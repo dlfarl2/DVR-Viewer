@@ -204,7 +204,7 @@ I18N.messages.ja = {
   "set.language": "言語",
   "set.langAuto": "自動: {lang}",
   "set.mph": "マイルと mph を使用（オフの場合は km と km/h）",
-  "set.langNote": "翻訳に誤りがある場合があります。ご提案は DVR Viewer のリリースページへお寄せください。",
+  "set.langNote": "翻訳に誤りがある場合があります。ご提案は DVR Viewer の GitHub ページの Issues へお寄せください。",
   "set.noFont": "このデバイスでは{lang}を表示できない（フォントがない）ため、英語で表示しています。",
   "set.secCams": "表示するカメラ",
   "set.camsHelp": "接続されていないカメラを非表示にします。設定はこのブラウザまたはアプリに保存されます。",

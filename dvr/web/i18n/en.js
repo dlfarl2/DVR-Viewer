@@ -217,7 +217,7 @@ I18N.messages.en = {
   'set.language': 'Language',
   'set.langAuto': 'Automatic: {lang}',
   'set.mph': "Use miles and mph (otherwise kilometres and km/h)",
-  'set.langNote': 'Translations may have mistakes; suggestions are welcome on the DVR Viewer releases page.',
+  'set.langNote': 'Translations may have mistakes; suggestions are welcome as an issue on DVR Viewer\'s GitHub page.',
   'set.noFont': "{lang} can't be shown on this device (no font for it), so English is shown.",
   'set.secCams': 'Cameras to show',
   'set.camsHelp': "Hide cameras that aren't connected. Settings are remembered by this browser / app.",

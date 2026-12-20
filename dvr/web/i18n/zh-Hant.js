@@ -204,7 +204,7 @@ I18N.messages['zh-Hant'] = {
   "set.language": "語言",
   "set.langAuto": "自動：{lang}",
   "set.mph": "使用英里和 mph（否則為公里和 km/h）",
-  "set.langNote": "翻譯可能有誤，歡迎在 DVR Viewer 發布頁面提供建議。",
+  "set.langNote": "翻譯可能有誤，歡迎在 DVR Viewer 的 GitHub 頁面（Issues）提供建議。",
   "set.noFont": "這台裝置無法顯示{lang}（缺少字型），因此改以英文顯示。",
   "set.secCams": "顯示的攝影機",
   "set.camsHelp": "隱藏未連接的攝影機。這個瀏覽器或 App 會記住這些設定。",

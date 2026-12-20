@@ -204,7 +204,7 @@ I18N.messages.fr = {
   "set.language": "Langue",
   "set.langAuto": "Automatique : {lang}",
   "set.mph": "Utiliser les miles et les mph (sinon les kilomètres et les km/h)",
-  "set.langNote": "Les traductions peuvent contenir des erreurs ; vos suggestions sont les bienvenues sur la page des versions de DVR Viewer.",
+  "set.langNote": "Les traductions peuvent contenir des erreurs ; vos suggestions sont les bienvenues sous forme d’« issue » sur la page GitHub de DVR Viewer.",
   "set.noFont": "{lang} ne peut pas être affiché sur cet appareil (police manquante) ; l'anglais est donc utilisé.",
   "set.secCams": "Caméras affichées",
   "set.camsHelp": "Masquez les caméras qui ne sont pas branchées. Ce navigateur ou cette application garde les réglages en mémoire.",
