@@ -254,7 +254,9 @@ async function loadRecordings() {
   state.recordings = await api('/api/recordings');
   renderRecordingList();
   if (typeof searchReset === 'function') searchReset();
-  routesReset(); healthReset(); refreshHealth(); fillSensSearchAndSettings(); mapWin.driveCache.clear(); mapWinChanged();
+  routesReset(); healthReset(); refreshHealth(); fillSensSearchAndSettings(); mapWin.driveCache.clear();
+  mapState.box = mapState.fitDrive = mapState.drawnDrive = null; // another card's drives
+  mapWinChanged();
   // The location index (search, the speed curve and the map) builds in the background,
   // giving way while a video plays; the gauge in the top bar shows how far it has got.
   api('/api/index', { method: 'POST' }).then((j) => showIndexGauge(j.index)).catch(() => {});
@@ -2089,6 +2091,7 @@ function carIcon(hdg) {
 
 function clearRouteLayers() {
   for (const k of ['route', 'played', 'start', 'end', 'car', 'drive', 'events']) if (mapState[k]) { mapState[k].remove(); mapState[k] = null; }
+  mapState.whole = false;
 }
 function clearTrack() {
   // Stop loading the last recording's track and drive: the browser only keeps a few
@@ -2107,6 +2110,7 @@ function clearTrack() {
 
 async function loadTrack(r) {
   clearTrack();
+  loadDriveBox(r);
   let pts = [];
   let events = [];
   try { const j = await api(`/api/track?id=${r.id}&${sensQuery()}`, { signal: mapState.abort.signal }); pts = j.points || []; events = j.events || []; } catch (_) {}
@@ -2118,6 +2122,24 @@ async function loadTrack(r) {
   $('mapBtn').disabled = false;
   if (localStorage.getItem('showMap') !== '0') showMap(true); // on unless turned off
   mapWinChanged(); // the map in its own window (popmap.js)
+}
+
+// The area the recording's whole drive covers, for the Drive view: it comes from a few
+// positions per recording, long before all the drive's tracks have been read.
+async function loadDriveBox(r) {
+  const d = driveOf(r);
+  if (!d || d.recs.length < 2 || (mapState.box && mapState.box.drive === d.id)) return;
+  let j;
+  try { j = await api(`/api/drivebox?ids=${d.recs.map((x) => x.id).join(',')}`, { signal: mapState.abort.signal }); } catch { return; }
+  if (state.current !== r || !j.box) return;
+  const [s, w, n, e] = j.box;
+  mapState.box = { drive: d.id, bounds: L.latLngBounds([s, w], [n, e]) };
+  fitDriveView(d);
+  mapWinChanged();
+}
+// Show the whole drive, in the Drive view, unless the map already does or has been moved.
+function fitDriveView(d) {
+  if (!mapState.paused && mapView() === 'drive' && mapState.fitDrive !== d.id) fitView();
 }
 
 // ---------- satellites ----------
@@ -2211,13 +2233,16 @@ function drawTrack() {
   mapState.lastHdg = pts[0].hdg;
   mapState.car = L.marker(ll(pts[0]), { icon: carIcon(pts[0].hdg), interactive: false, zIndexOffset: 1000 }).addTo(m);
   drawMapEvents();
-  // A new drive is shown whole (in the Drive view) once its other recordings are drawn.
+  // In the Drive view the map is fitted again until it has shown the whole drive with all its
+  // recordings drawn (mapState.fitDrive, set by fitView), then stays put until the next drive.
   const d = driveOf(state.current);
-  const newDrive = !d || mapState.fitDrive !== d.id;
+  const newDrive = !d || mapState.drawnDrive !== d.id;
+  mapState.drawnDrive = d ? d.id : null;
   if (newDrive) setMapPaused(false);
-  if (!mapState.paused && (newDrive || mapView() !== 'drive')) fitView();
-  setTimeout(() => { if (mapState.map) { mapState.map.invalidateSize(); if (!mapState.paused && (newDrive || mapView() !== 'drive')) fitView(); } }, 250);
-  drawDriveRest(d, newDrive);
+  const refit = () => { if (!mapState.paused && (!d || mapView() !== 'drive' || mapState.fitDrive !== d.id)) fitView(); };
+  refit();
+  setTimeout(() => { if (mapState.map) { mapState.map.invalidateSize(); refit(); } }, 250);
+  drawDriveRest(d);
 }
 
 // Braking and turns at the places they happened (events.js finds them): click to play
@@ -2242,10 +2267,10 @@ function driveOf(r) { for (const d of state.drives.values()) if (d.recs.includes
 
 // The drive's other recordings, faint, behind the playing one: what the location index has
 // at once, the rest (read from the card) a few seconds later, once the video has started.
-async function drawDriveRest(d, fit) {
+async function drawDriveRest(d) {
   const seq = mapState.driveSeq, r = state.current;
   if (mapState.drive) { mapState.drive.remove(); mapState.drive = null; }
-  if (!d || d.recs.length < 2) { if (fit) mapState.fitDrive = d ? d.id : null; return; }
+  if (!d || d.recs.length < 2) return;
   const others = d.recs.filter((x) => x !== r);
   const got = new Map();
   const fetchSome = async (recs, cached) => {
@@ -2254,16 +2279,17 @@ async function drawDriveRest(d, fit) {
   };
   try { await fetchSome(others, true); } catch { return; }
   if (seq !== mapState.driveSeq || !mapState.map || !mapState.route) return;
-  drawOthers(d, others, got, fit);
   const missing = others.filter((x) => !got.has(x) && !(state.info[x.id] && !state.info[x.id].available));
+  drawOthers(d, others, got, !missing.length);
   if (!missing.length) return;
   await new Promise((ok) => setTimeout(ok, 4000));
   if (seq !== mapState.driveSeq) return;
   try { await fetchSome(missing, false); } catch { return; }
   if (seq !== mapState.driveSeq || !mapState.map || !mapState.route) return;
-  drawOthers(d, others, got, fit && mapView() === 'drive' && !mapState.paused);
+  drawOthers(d, others, got, true);
 }
-function drawOthers(d, others, got, fit) {
+// whole: these are all of the drive's recordings there are to draw.
+function drawOthers(d, others, got, whole) {
   const r = state.current, m = mapState.map;
   if (mapState.drive) { mapState.drive.remove(); mapState.drive = null; }
   const lines = others.filter((x) => got.has(x)).map((x) => ({ rec: x, pts: got.get(x) }));
@@ -2291,10 +2317,14 @@ function drawOthers(d, others, got, fit) {
       mapState.end.setTooltipContent(t('map.end', { time: hhmm(driveEnd(d)) }));
     }
   }
-  if (fit) {
-    mapState.fitDrive = d.id;
-    if (!mapState.paused && mapView() === 'drive') fitView();
-  }
+  mapState.whole = whole;
+  if (whole) mapState.box = { drive: d.id, bounds: driveBounds() }; // now exact
+  fitDriveView(d);
+}
+// The area of what's drawn of the drive.
+function driveBounds() {
+  const b = L.latLngBounds([]).extend(mapState.route.getBounds());
+  return mapState.drive ? b.extend(mapState.drive.getBounds()) : b;
 }
 
 // Speed to zoom in the Close view: in close when slow, out a step on faster roads.
@@ -2304,14 +2334,16 @@ const speedZoom = (kmh) => (kmh < 25 ? 17 : kmh < 55 ? 16 : kmh < 90 ? 15 : 14);
 function fitView() {
   const m = mapState.map, pts = mapState.track;
   if (!m || !mapState.route || !pts) return;
-  const v = mapView();
+  const v = mapView(), d = driveOf(state.current);
+  const box = d && mapState.box && mapState.box.drive === d.id ? mapState.box.bounds : null;
+  mapState.fitDrive = v === 'drive' && mapState.whole && d ? d.id : null;
   mapAuto(() => {
     if (v === 'close') {
       const p = (session && session.startDate && trackAt(session.base + session.video.currentTime)) || pts[0];
       mapState.zoomWant = null;
       m.setView([p.lat, p.lon], speedZoom(p.kmh || 0), { animate: false });
-    } else if (v === 'drive' && mapState.drive) {
-      m.fitBounds(mapState.drive.getBounds().extend(mapState.route.getBounds()), { padding: [24, 24], maxZoom: 17, animate: false });
+    } else if (v === 'drive' && (mapState.drive || box)) {
+      m.fitBounds(box ? driveBounds().extend(box) : driveBounds(), { padding: [24, 24], maxZoom: 17, animate: false });
     } else if (pts.length > 1) {
       m.fitBounds(mapState.route.getBounds(), { padding: [24, 24], maxZoom: 17, animate: false });
     } else {
