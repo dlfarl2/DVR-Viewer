@@ -113,6 +113,7 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .err { color: var(--err); }
 #camChecks label { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
 .mute, .fsbtn { width: 40px; height: 34px; padding: 0; }
+.sound-cam { height: 34px; max-width: 9em; margin-left: -4px; font: inherit; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
 .mapbtn { height: 34px; padding: 0 12px; }
 .mapbtn.on { background: var(--accent); border-color: var(--accent); }
 

@@ -33,7 +33,8 @@ exported as ordinary video files.
   or its drives, stops, or times above a speed, by date and time of day.
 - **Cameras:** each one on its own, or all side by side in sync, with the recorded date and
   time on screen.
-- **Sound:** from the DVR's microphone.
+- **Sound:** recorded with the cameras; when more than one camera has sound, choose which
+  to hear.
 - **Seek bar:** the vehicle's speed drawn behind it and **hard braking** and **sharp turns**
   marked; previous/next recording, automatic continue to the next recording, full screen.
 - **Playback speed:** ½×, 1×, 2× or 4×.
@@ -194,6 +195,11 @@ To open a **card image** instead, use **Open card image file…** in the same di
 - **Export starts from what you're watching** (cameras, layout, large camera and map), and
   you can still change it there without changing the view. The map beside the video becomes
   a column on the right of the exported picture.
+- **Sound** (🔊, or M) turns the sound on and off. The recorder takes sound in through each
+  camera's connection, so it comes from a camera with a microphone (or one wired in with
+  it). When more than one camera has sound, a choice next to the button picks which to
+  hear (remembered); otherwise the camera shown alone plays its own, or the first camera
+  with sound plays. **DVR health** shows which cameras record sound.
 - **1× (playback speed)**, next to the sound button, plays at ½×, 2× or 4×. Sound plays
   only at 1×.
 - **Settings → Cameras to show** hides cameras that aren't connected.
@@ -242,7 +248,7 @@ or 64×. Search finds places in these routes too.
   with (and clears the orange dot); **Show … dismissed** lists them again, and **Bring back**
   restores one.
 - **Facts:** how good the GPS reception is, how often the speed alarm was on, the cameras'
-  resolution and the frame rate.
+  resolution, the frame rate and which cameras record sound.
 - **The DVR's log** in plain words: start-ups, recordings, signal lost and found, and so on,
   with filters for problems and start-ups. Click a column heading to sort by it, pick an
   event or detail from the drop-downs under the headings, or search the log. Where a
@@ -343,8 +349,9 @@ map, exports and exported file names.
    then **Export clip…** (E). Without marks, the whole recording is used. You can also type
    the start and end times in the dialog. A clip can run across several recordings, up to
    4 hours.
-2. On the left, tick the cameras you want and whether to **Include audio** (the DVR's
-   microphone).
+2. On the left, tick the cameras you want and whether to **Include sound**. Each camera's
+   file gets that camera's own sound; a camera without sound, or a video with the cameras
+   side by side, gets the sound you're listening to.
 3. On the right, choose what to **Add to the picture** (the date, time and speed, and the
    map) and, with several cameras, **Separate files** or **Side by side in one video**.
    The **Result** box shows what you'll get: original files copied as recorded, or a

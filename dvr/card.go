@@ -54,6 +54,9 @@ type Recording struct {
 	once     sync.Once
 	nPackets int       // number of 64 KiB packets in this recording
 	endTime  time.Time // time of the last packet
+
+	soundOnce sync.Once
+	sound     []int // cameras with sound (see soundCams)
 }
 
 type Card struct {
@@ -382,7 +385,7 @@ func findSPS(b []byte) int {
 //
 //	'S' camera's first frame time ("2006-01-02 15:04:05"), sent before its first 'V'
 //	'V' H.264 data for that camera
-//	'A' recorder audio (A-law, camera 255), once any camera has started
+//	'A' sound (A-law) recorded with that camera, once any camera has started
 //
 // onStart is called once, before anything is written, with the time and frame rate of
 // the first camera to start. speed is the playback speed (1 = normal; 2 or 4 send faster).
@@ -463,11 +466,11 @@ func (c *Card) Stream(id int, cameras []int, offset, speed float64, onStart func
 					}
 				}
 			}
-			// Audio (the recorder's microphone) rides in some cameras' packets; send it
-			// whichever cameras are being watched.
+			// Sound rides in the packets of the camera it was recorded with; send it
+			// whichever cameras are being watched (the viewer picks one to play).
 			if any && len(p.audio) >= 324 {
 				for q := 0; q+324 <= len(p.audio); q += 324 {
-					if err := write('A', 255, p.audio[q+4:q+324]); err != nil {
+					if err := write('A', p.camera, p.audio[q+4:q+324]); err != nil {
 						return err
 					}
 				}

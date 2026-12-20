@@ -65,6 +65,7 @@ var factsCache sync.Map // *Card -> videoFacts
 type videoFacts struct {
 	Fps     int           `json:"fps"`
 	Cameras []CameraFacts `json:"cameras"`
+	Sound   []int         `json:"sound"` // cameras whose sound is recorded (0-based)
 }
 
 // VideoFacts reads the start of the newest recording with video for each camera's size
@@ -73,7 +74,7 @@ func (c *Card) VideoFacts() videoFacts {
 	if v, ok := factsCache.Load(c); ok {
 		return v.(videoFacts)
 	}
-	f := videoFacts{Cameras: []CameraFacts{}}
+	f := videoFacts{Cameras: []CameraFacts{}, Sound: []int{}}
 	for k := len(c.Recordings) - 1; k >= 0 && k >= len(c.Recordings)-20; k-- {
 		r := c.Recordings[k]
 		c.measure(r)
@@ -100,6 +101,7 @@ func (c *Card) VideoFacts() videoFacts {
 				f.Cameras, seen[p.camera] = append(f.Cameras, CameraFacts{Camera: p.camera, Codec: "H.265"}), true
 			}
 		}
+		f.Sound = append(f.Sound, c.soundCams(r)...)
 		break
 	}
 	factsCache.Store(c, f)

@@ -105,7 +105,10 @@ speed of 0 (for minutes after starting, sometimes) and marks it valid; nothing i
 tells it apart. After stopping or losing the fix it can also repeat the last speed for a
 few seconds while the position stays put, then write 0. See `dvr/nofix.go`.
  Observed streams: 1920x1080 or 1280x720 per camera, at the frame rate set
-on the recorder; audio only in camera 1's packets.
+on the recorder. Sound rides in the packets of the camera whose connection it came in
+through (the recorder has an independent audio input per camera, usually a camera's own
+microphone); each 324-byte block's header (`00 01 a0 00`) names no channel. Observed:
+sound only in camera 1's packets.
 
 To play one camera: walk the packets from the start sector, keep those whose byte 8
 matches, and start output at the first SPS (`00 00 00 01 67`).
@@ -115,8 +118,8 @@ matches, and start output at the first SPS (`00 00 00 01 67`).
 Exports rebuild each camera's frames from the packets (splitting NAL units on start codes,
 starting each recording at its first SPS and dropping the possibly cut-off last NAL unit)
 and write them unchanged into a QuickTime file (`mov.go`), with the A-law audio decoded to
-16-bit PCM. Audio is taken from every packet that carries it, so it is added to any
-camera's export.
+16-bit PCM. Each camera's file takes its own camera's sound, or, for a camera without sound
+and for combined videos, the chosen camera's (`dvr/sound.go`).
 
 ## Day index: sector at header byte 28 (*observed*)
 

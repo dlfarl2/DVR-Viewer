@@ -84,6 +84,8 @@ function healthFacts() {
     out.push([t('health.recording'), [...sizes].map(([k, n]) => `${n} × ${k}`).join(', ') + ' · ' + codecs]);
   }
   if (v && v.fps) out.push([t('health.fps'), t('health.fpsN', { n: v.fps })]);
+  // Sound comes in through each camera's connection to the recorder.
+  if (v && v.cameras.length) out.push([t('health.sound'), v.sound && v.sound.length ? v.sound.map((c) => camName(c)).join(', ') : t('health.soundNone')]);
   return out;
 }
 

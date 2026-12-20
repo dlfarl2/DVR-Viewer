@@ -146,7 +146,10 @@ type exportParams struct {
 	To      string `json:"to"`
 	Cameras []int  `json:"cameras"`
 	Audio   bool   `json:"audio"`
-	Format  string `json:"format"` // "mov" or "mp4"
+	// SoundCam is the camera (number, from 1) whose sound to use where a file doesn't get
+	// its own camera's (a combined video, or a camera without sound); 0: the first with sound.
+	SoundCam int    `json:"soundCam"`
+	Format   string `json:"format"` // "mov" or "mp4"
 	// Times as shown to the user (corrected clock), used only for file names.
 	NameFrom string `json:"nameFrom"`
 	NameTo   string `json:"nameTo"`
@@ -374,7 +377,7 @@ func (m *jobManager) run(ctx context.Context, c *Card, j *exportJob, segs []jobS
 		} else if p.Format == "mp4" || chapters {
 			share = 0.85 // leave room in the progress bar for ffmpeg
 		}
-		res, err := c.exportCameras(ctx, ranges(segs), []int{cam}, p.Audio, map[int]io.WriteSeeker{cam: f}, func(x float64) {
+		res, err := c.exportCameras(ctx, ranges(segs), []int{cam}, sound{On: p.Audio, Cam: p.SoundCam - 1, Own: true}, map[int]io.WriteSeeker{cam: f}, func(x float64) {
 			j.mu.Lock()
 			j.Progress = (float64(i) + x*share) / float64(n)
 			j.mu.Unlock()

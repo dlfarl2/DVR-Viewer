@@ -74,7 +74,7 @@ func TestExportJoined(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	res, err := c.exportCameras(context.Background(), segs, []int{0}, true, map[int]io.WriteSeeker{0: f}, func(float64) {})
+	res, err := c.exportCameras(context.Background(), segs, []int{0}, sound{On: true, Cam: -1, Own: true}, map[int]io.WriteSeeker{0: f}, func(float64) {})
 	if err != nil {
 		t.Fatal(err)
 	}

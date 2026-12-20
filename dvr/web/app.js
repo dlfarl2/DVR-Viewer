@@ -684,7 +684,7 @@ let session = null; // {ctrl, cams, players: {cam: {video, jm, base, started}}, 
 function stopPlayback() {
   if (!session) return;
   session.stopped = true;
-  if (session.audio) session.audio.stop();
+  for (const a of Object.values(session.audios || {})) a.stop();
   try { session.ctrl.abort(); } catch (_) {}
   for (const p of Object.values(session.players || {})) { try { p.jm && p.jm.destroy(); } catch (_) {} }
   session = null;
@@ -991,7 +991,8 @@ async function startPlayback(offset) {
   await Promise.race([Promise.all(readies), sleep(5000)]);
   if (s.stopped) return;
   const reader = resp.body.getReader();
-  s.audio = new AudioTrack();
+  s.audios = {}; // camera -> AudioTrack: the sound recorded with each camera
+  showSoundCams(s);
   let pending = new Uint8Array(0);
   const text = new TextDecoder();
   try {
@@ -1013,7 +1014,10 @@ async function startPlayback(offset) {
         const kind = buf[pos], cam = buf[pos + 1];
         const data = buf.subarray(pos + 6, pos + 6 + len);
         if (kind === 86 /* V */) feeds.push([cam, data]);
-        else if (kind === 65 /* A */) s.audio.add(data);
+        else if (kind === 65 /* A */) {
+          if (!s.audios[cam]) { s.audios[cam] = new AudioTrack(); showSoundCams(s); }
+          s.audios[cam].add(data);
+        }
         else if (kind === 83 /* S */ && s.players[cam]) {
           const p = s.players[cam];
           p.base = (parseTime(text.decode(data)) - recStart) / 1000;
@@ -1111,8 +1115,11 @@ function seekBy(sec) {
 }
 
 // ---------- audio ----------
-// The recorder's microphone audio is G.711 A-law, 8 kHz mono. Browsers can't play that
-// through MSE, so it's decoded here and played with Web Audio, kept in step with the video.
+// Sound comes in through each camera's connection to the recorder, so a recording can have
+// sound from several cameras; as in the recorder's own player, one camera's is played (the
+// one chosen, else the camera shown alone if it has sound, else the first with sound).
+// It's G.711 A-law, 8 kHz mono. Browsers can't play that through MSE, so it's decoded here
+// and played with Web Audio, kept in step with the video.
 let audioCtx = null;
 function ensureAudioCtx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1155,7 +1162,6 @@ class AudioTrack {
   }
   stop() { for (const s of this.sources) { try { s.stop(); } catch (_) {} } this.sources = []; this.offset = null; }
   sync(video, enabled) {
-    $('muteBtn').hidden = !this.has;
     if (!enabled || !this.has || video.paused || video.readyState < 2 || !audioCtx || audioCtx.state !== 'running') { this.stop(); return; }
     const now = audioCtx.currentTime;
     if (this.offset !== null && Math.abs((now - this.offset) - video.currentTime) > 0.15) this.stop();
@@ -1181,6 +1187,29 @@ class AudioTrack {
   }
 }
 
+// The cameras with sound in this session, and which one plays.
+function soundCamsOf(s) { return Object.keys((s && s.audios) || {}).map(Number).sort((a, b) => a - b); }
+function soundCamOf(s) {
+  const has = soundCamsOf(s);
+  if (!has.length) return null;
+  const pick = Number(localStorage.getItem('soundCam'));
+  if (localStorage.getItem('soundCam') !== null && has.includes(pick)) return pick;
+  if (state.view === 'single' && has.includes(state.camera)) return state.camera;
+  return has[0];
+}
+// The camera choice next to the sound button, shown when more than one camera has sound.
+function showSoundCams(s) {
+  const sel = $('soundCam'), has = soundCamsOf(s);
+  sel.hidden = has.length < 2;
+  sel.textContent = '';
+  for (const c of has) { const o = document.createElement('option'); o.value = c; o.textContent = camName(c); sel.append(o); }
+  const cur = soundCamOf(s);
+  if (cur !== null) sel.value = cur;
+}
+$('soundCam').onchange = () => {
+  try { localStorage.setItem('soundCam', $('soundCam').value); } catch (_) {}
+  $('soundCam').blur(); // so keys (Space, M) go back to the player
+};
 $('muteBtn').onclick = () => {
   ensureAudioCtx();
   const m = $('muteBtn').classList.toggle('muted');
@@ -1197,9 +1226,14 @@ setInterval(() => {
   const at = s.base + s.video.currentTime;
   if (!seeking) { $('seek').value = Math.floor(at); $('curTime').textContent = fmtDur(at); }
   $('clock').textContent = fmtClock(new Date(shownDate(state.current.start).getTime() + at * 1000)) + mapTick(at);
-  if (s.audio) {
+  const cur = soundCamOf(s), track = cur === null ? null : s.audios[cur];
+  $('muteBtn').hidden = !track;
+  if (s.soundTrack && s.soundTrack !== track) s.soundTrack.stop();
+  s.soundTrack = track;
+  if (track && !$('soundCam').hidden && $('soundCam').value !== String(cur) && document.activeElement !== $('soundCam')) $('soundCam').value = cur;
+  if (track) {
     try {
-      s.audio.sync(s.video, !$('muteBtn').classList.contains('muted') && state.rate === 1); // silent at other speeds
+      track.sync(s.video, !$('muteBtn').classList.contains('muted') && state.rate === 1); // silent at other speeds
       if (s.audioError) { s.audioError = null; $('muteBtn').title = t('play.sound'); }
     } catch (e) {
       if (!s.audioError) { s.audioError = e; console.warn('audio:', e); $('muteBtn').title = t('play.soundProblem', { msg: e.message }); $('muteBtn').textContent = '⚠︎'; }
@@ -1796,7 +1830,7 @@ $('expStart').onclick = async () => {
     combine: sideBySide(), overlay: $('expOverlay').checked && state.ffmpeg, map: $('expMap').checked && state.ffmpeg,
     mapPos: mapPos(), layout: sideBySide() ? currentLayout() : '', main: Number($('expMain').value || cams[0]),
     tileUrl: tileUrl(), mph: useMph(),
-    audio: $('expAudio').checked, format: document.querySelector('input[name=expFormat]:checked').value,
+    audio: $('expAudio').checked, soundCam: session && soundCamOf(session) !== null ? soundCamOf(session) + 1 : 0, format: document.querySelector('input[name=expFormat]:checked').value,
     reencode: !reencodes() && $('expReencode').checked && state.ffmpeg, quality: $('expQuality').value, size: $('expSize').value,
   };
   if (exportJoined) {

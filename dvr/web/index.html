@@ -161,7 +161,7 @@
           <span class="seek-mark" id="seekMark" hidden></span>
         </div>
         <span class="time" id="durTime">0:00</span>
-        <button id="muteBtn" class="ghost mute" title="Sound on/off (the recorder's microphone)" data-i18n-title="play.sound" hidden>🔊</button>
+        <button id="muteBtn" class="ghost mute" title="Sound on/off (M)" data-i18n-title="play.sound" hidden>🔊</button><select id="soundCam" class="sound-cam" title="Which camera's sound to play" data-i18n-title="play.soundCam" aria-label="Which camera's sound to play" data-i18n-aria-label="play.soundCam" hidden></select>
         <span class="rate-wrap"><button id="rateBtn" class="ghost ratebtn" aria-haspopup="menu" title="Playback speed" data-i18n-title="play.speed">1×</button><div class="rate-menu" id="rateMenu" role="menu" hidden></div></span>
         <button id="mapBtn" class="ghost mapbtn" disabled title="Show the route on a map (G)" data-i18n-title="play.mapTitle" data-i18n="play.map">Map</button>
             <button id="mapWinBtn" class="ghost icon-btn mapwin-btn" hidden aria-label="Open the map in its own window" data-i18n-aria-label="mapwin.open" data-tip="For a second screen: it follows the video, and clicking its route jumps there" data-i18n-data-tip="mapwin.openTip"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -413,7 +413,7 @@
         <h3 class="exp-sec" data-i18n="exp.cameras">Cameras</h3>
         <div class="exp-box">
           <div id="expCams" class="cam-chips"></div>
-          <label class="check"><input type="checkbox" id="expAudio" checked> <span data-i18n="exp.audio">Include audio (the recorder's microphone)</span></label>
+          <label class="check"><input type="checkbox" id="expAudio" checked> <span data-i18n="exp.audio">Include sound</span></label>
         </div>
       </div>
       <div class="exp-col">

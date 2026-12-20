@@ -180,7 +180,7 @@ func (m *jobManager) combineSegment(ctx context.Context, c *Card, dir string, sg
 		defer f.Close()
 		files[cam], writers[cam] = f, f
 	}
-	res, err := c.exportCameras(ctx, []timeRange{{from, to}}, cams, p.Audio, writers, func(x float64) { setStatus("cameras", x*0.35) })
+	res, err := c.exportCameras(ctx, []timeRange{{from, to}}, cams, sound{On: p.Audio, Cam: p.SoundCam - 1}, writers, func(x float64) { setStatus("cameras", x*0.35) })
 	if err != nil {
 		return 0, err
 	}

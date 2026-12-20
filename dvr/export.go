@@ -50,10 +50,11 @@ func (c *Card) recordingsIn(from, to time.Time) []*Recording {
 	return out
 }
 
-// Export writes one camera's video (and optionally the recorder's audio) between From and
+// Export writes one camera's video (and optionally its sound, or the first camera's with
+// sound) between From and
 // To as a QuickTime file. progress receives a fraction between 0 and 1.
 func (c *Card) Export(ctx context.Context, req ExportRequest, w io.WriteSeeker, progress func(float64)) (frames int, err error) {
-	res, err := c.exportCameras(ctx, []timeRange{{req.From, req.To}}, []int{req.Camera}, req.Audio,
+	res, err := c.exportCameras(ctx, []timeRange{{req.From, req.To}}, []int{req.Camera}, sound{On: req.Audio, Cam: -1, Own: true},
 		map[int]io.WriteSeeker{req.Camera: w}, progress)
 	if err != nil {
 		return 0, err
@@ -77,10 +78,10 @@ type CameraExport struct {
 type timeRange struct{ From, To time.Time }
 
 // exportCameras writes several cameras' video in one pass over the card, one QuickTime file
-// per camera. Several time ranges are joined one after another. Each file also gets the
-// recorder audio from its camera's first frame on, and picture and sound are lined up again
+// per camera. Several time ranges are joined one after another. Each file also gets sound
+// (see sound.source) from its camera's first frame on, and picture and sound are lined up again
 // at every join (recording boundary or time range), so they can't drift apart.
-func (c *Card) exportCameras(ctx context.Context, segs []timeRange, cams []int, audio bool,
+func (c *Card) exportCameras(ctx context.Context, segs []timeRange, cams []int, snd sound,
 	out map[int]io.WriteSeeker, progress func(float64)) (map[int]*CameraExport, error) {
 	if len(segs) == 0 {
 		return nil, errors.New("nothing to export")
@@ -146,6 +147,14 @@ func (c *Card) exportCameras(ctx context.Context, segs []timeRange, cams []int, 
 		for _, cs := range st {
 			cs.split, cs.asm, cs.started = nalSplitter{}, frameAssembler{}, false
 		}
+		// Whose sound each camera's file takes in this recording.
+		src := map[int]int{}
+		if snd.On {
+			has := c.soundCams(sp.r)
+			for _, cam := range cams {
+				src[cam] = snd.source(cam, has)
+			}
+		}
 		const batch = 16
 		for i := sp.first; i < sp.end; i += batch {
 			if ctx.Err() != nil {
@@ -175,7 +184,7 @@ func (c *Card) exportCameras(ctx context.Context, segs []timeRange, cams []int, 
 							if cs.mw == nil {
 								cs.fps = p.fps
 								cs.firstIdx, cs.firstTime = pi, p.time
-								mw, err := newMovWriter(out[p.camera], cs.fps, audio, from)
+								mw, err := newMovWriter(out[p.camera], cs.fps, snd.On, from)
 								if err != nil {
 									return nil, err
 								}
@@ -193,9 +202,9 @@ func (c *Card) exportCameras(ctx context.Context, segs []timeRange, cams []int, 
 						}
 					}
 				}
-				if len(p.audio) >= 324 {
-					for _, cs := range st {
-						if cs.mw == nil || !cs.started {
+				if snd.On && len(p.audio) >= 324 {
+					for cam, cs := range st {
+						if cs.mw == nil || !cs.started || src[cam] != p.camera {
 							continue // sound starts with this camera's picture
 						}
 						for q := 0; q+324 <= len(p.audio); q += 324 {
