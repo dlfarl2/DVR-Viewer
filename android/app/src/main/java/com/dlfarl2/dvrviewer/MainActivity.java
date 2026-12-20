@@ -97,7 +97,7 @@ public class MainActivity extends Activity implements mobile.Host {
         }
 
         web = new WebView(this);
-        setContentView(web);
+        setContentView(insetRoot(web));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -178,6 +178,47 @@ public class MainActivity extends Activity implements mobile.Host {
         super.onDestroy();
     }
 
+    // The viewer's background, behind the status and navigation bars.
+    private static final int BAR_COLOR = 0xFF111315;
+
+    /**
+     * Holds the viewer clear of the status bar, the navigation bar, any camera cutout and the
+     * keyboard. Apps for Android 15 are drawn edge to edge, under the bars; older versions are
+     * set up the same way here so every version behaves alike. The space behind the bars shows
+     * the viewer's background.
+     */
+    @SuppressWarnings("deprecation")
+    private View insetRoot(View content) {
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(BAR_COLOR);
+        root.addView(content, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(EDGE_TO_EDGE);
+        }
+        getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED; // the viewer has the room already
+            }
+            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
+        });
+        return root;
+    }
+
+    // Android 10 (before setDecorFitsSystemWindows): lay the window out under the bars.
+    @SuppressWarnings("deprecation")
+    private static final int EDGE_TO_EDGE = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+
     private void exitFullscreen() {
         if (fullscreenView == null) return;
         ((FrameLayout) getWindow().getDecorView()).removeView(fullscreenView);
@@ -204,9 +245,9 @@ public class MainActivity extends Activity implements mobile.Host {
             }
         } else {
             decor.setSystemUiVisibility(hidden
-                    ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    : View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                    ? EDGE_TO_EDGE | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    : EDGE_TO_EDGE);
         }
     }
 
