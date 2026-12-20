@@ -2334,7 +2334,12 @@ function drawOthers(d, others, got, whole) {
     }
   }
   mapState.whole = whole;
-  if (whole) mapState.box = { drive: d.id, bounds: driveBounds() }; // now exact
+  // The drawn lines replace the sampled outline only when every recording with video came
+  // back with positions. Some can come back empty (no data in a partial card copy, or none
+  // read yet); the outline from samples then still says where the drive went.
+  const complete = whole && others.every((x) => got.has(x) || (state.info[x.id] && !state.info[x.id].available));
+  if (complete) mapState.box = { drive: d.id, bounds: driveBounds() }; // now exact
+  else if (whole && mapState.box && mapState.box.drive === d.id) mapState.box = { drive: d.id, bounds: driveBounds().extend(mapState.box.bounds) };
   fitDriveView(d);
 }
 // The area of what's drawn of the drive.
