@@ -28,7 +28,7 @@ exported as ordinary video files.
 ## Features
 
 - **Calendar:** the recordings on the card by day, shaded by how much driving each day had.
-  Each day shows a 24-hour strip and its **drives** (from setting off to switching off).
+  Each day shows a 24-hour strip and its **drives** (each from turning the ignition on to turning it off).
 - **Search:** when the vehicle was at a place (an address, a business, a town or a road),
   or its drives, stops, or times above a speed, by date and time of day.
 - **Cameras:** each one on its own, or all side by side in sync, with the recorded date and
