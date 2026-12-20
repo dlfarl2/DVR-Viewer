@@ -27,8 +27,8 @@ exported as ordinary video files.
 
 ## What it does
 
-- Lists the recordings on the card by day, newest first, grouped into **drives** (from
-  setting off to switching off), or shows them on a **calendar**.
+- A **calendar** of the recordings on the card, shaded by how much driving each day had.
+  Each day shows a 24-hour strip and its **drives** (from setting off to switching off).
 - **Search:** find when the vehicle was at a place (an address, a business, a town or a
   road), or list its drives, stops, or times above a speed, by date and time of day.
 - Plays each camera on its own, or all cameras side by side in sync, with the recorded
@@ -37,9 +37,10 @@ exported as ordinary video files.
 - Seek bar with the vehicle's speed drawn behind it and **hard braking** and **sharp turns**
   marked, previous/next recording, automatic continue to the next recording, full screen.
 - **Playback speed:** ½×, 1×, 2× or 4×.
-- **GPS map:** the route of each recording, with an arrow that follows playback and the
-  speed shown on the video. Click the route to jump to that moment. Street map, satellite,
-  satellite with roads and names, or US aerial photos.
+- **GPS map:** the route of the drive, with an arrow that follows playback and the speed
+  shown on the video. Click the route to jump to that moment. View the whole drive, the
+  recording playing, or close up. Street map, satellite, satellite with roads and names, or
+  US aerial photos. On a computer the map can also open in its own window.
 - **DVR clock correction:** DVRs often record in UTC or have a clock that's a little off.
   DVR Viewer can show the times in your own time zone and correct the offset.
 - **Export:**
@@ -51,7 +52,8 @@ exported as ordinary video files.
   months longer than the video. Drives whose video has been recorded over still show on the
   calendar and the map, and can be searched.
 - **DVR health:** problems the DVR itself recorded (a camera with no signal, a low-voltage
-  alarm and so on) and its own log, in plain words.
+  alarm, a storage failure and so on) and its own log, in plain words, sortable and
+  searchable.
 - Opens **card images** (a copy of a card saved as a file) as well as the card itself.
 
 ## Which cards work
@@ -157,13 +159,16 @@ the computer asks first:
 The permission is only used to open the card for reading.
 
 To open a **card image** instead, use **Open card image file…** in the same dialog
-(**File → Open SD Card / Image…**, or Ctrl+O / ⌘O).
+(**File → Open SD Card / Image…**, or Ctrl+O / ⌘O). **Open card image folder…** opens a
+partial copy of a card made with the developer tools (see
+[docs/DEVELOPING.md](docs/DEVELOPING.md)); most people won't need it.
 
 ### Watching
 
 - The buttons at the top right are **DVR health** (the pulse line; an orange dot means
-  there's something worth checking, see [DVR health](#dvr-health)) and **Settings** (the
-  gear). Point at a button to see its name. The card button next to the card's name opens a
+  there's a problem you haven't dismissed, see [DVR health](#dvr-health)) and **Settings**
+  (the gear). While DVR Viewer is reading the card's GPS positions, a ring next to them
+  shows how far it has got (see [Searching](#searching)). Point at a button to see its name. The card button next to the card's name opens a
   different card or card image.
 - The panel on the left has two tabs. **Calendar** shows a month at a time, days shaded
   by how much driving they had, opening on the latest day. Click a day for a 24-hour
@@ -206,16 +211,17 @@ To open a **card image** instead, use **Open card image file…** in the same di
 When a recording has GPS, the vehicle's speed is drawn as a faint curve behind the progress
 bar, and **hard braking** (▼) and **sharp turns** (◆) are marked on it. Point at a mark for
 the speeds and how hard it was (in g); click it to play from 5 seconds before. Braking is
-measured by the DVR's G-sensor; turns are worked out from the GPS speed and direction and
-checked against the G-sensor. Both are read once a second, so they are a guide rather than
+measured by the DVR's G-sensor (or, when a recording has no G-sensor readings, worked out
+from the GPS speed); turns are worked out from the GPS speed and direction and checked
+against the G-sensor. Both are read once a second, so they are a guide rather than
 a measurement: very short jolts (a pothole, say) don't show.
 
 Where the GPS had no fix (often for the first few minutes after the vehicle starts) the DVR
 still writes a position, the last one it had, with a speed of 0. DVR Viewer leaves those
 out and shows **no GPS fix** instead of a speed; the speed curve has a gap there.
 
-**Settings → Driving events** sets how sensitive each is: *Only the strongest*, *Normal*,
-*Anything noticeable* or *Off*. The same setting applies to the progress bar and to Search.
+**Settings → Driving events** sets how sensitive each is: *Only the hardest*, *Normal*,
+*Any noticeable* or *Off*. The same setting applies to the progress bar and to Search.
 
 ### Routes without video
 
@@ -232,7 +238,11 @@ or 64×. Search finds places in these routes too.
 
 - **Problems:** for example a camera with no video signal, a low-voltage alarm (often the
   DVR's low-voltage setting is simply too high), a storage fault (usually an empty second
-  card slot) or a mobile module that never connects.
+  card slot) or a mobile module that never connects. Serious entries in the DVR's log get a
+  card of their own too: storage failures, system errors, the DVR restarting itself, alarm
+  inputs set off and failed software updates. **Dismiss** hides a problem you've dealt
+  with (and clears the orange dot); **Show … dismissed** lists them again, and **Bring back**
+  restores one.
 - **Facts:** how good the GPS reception is, how often the speed alarm was on, the cameras'
   resolution and the frame rate.
 - **The DVR's log** in plain words: start-ups, recordings, signal lost and found, and so on,
@@ -243,8 +253,8 @@ or 64×. Search finds places in these routes too.
 
 ### The map
 
-**Map** (or G) turns the map on and off; it shows the recording's route, with an arrow at the vehicle's position that
-follows playback. The part already played is darker; the rest of the drive's route is drawn
+**Map** (or G) turns the map on and off; it shows the route, with an arrow at the vehicle's
+position that follows playback. The part already played is darker; the rest of the drive's route is drawn
 faintly around it (click a faint part to play that recording from there), and where the GPS
 had no fix a dashed line joins the gap. Hard braking and sharp turns are marked where they
 happened; click one to play from 5 seconds before. The speed appears next to the time on
@@ -394,7 +404,7 @@ This re-encodes the video, so it takes longer than a normal export. Choose its
 |---|---|---|
 | High | 120 MB per minute at 1080p | keeping or editing |
 | Standard | 60 MB per minute at 1080p | most uses |
-| Small | 25 MB per minute at 1080p | email or messages |
+| Low | 25 MB per minute at 1080p | email or messages |
 
 | Size | Picture |
 |---|---|
@@ -408,7 +418,7 @@ The dialog shows the expected file size before you export.
 
 A normal export copies the recorded video exactly: best quality, and the size the DVR
 recorded. To share a clip more easily, tick **Save space (re-encode)** (needs ffmpeg) and
-choose a **Quality** (High ≈ 80%, Standard ≈ half, Small ≈ a third of the normal size) and
+choose a **Quality** (High ≈ 80%, Standard ≈ half, Low ≈ a third of the normal size) and
 **Size** (original, or 720p for even smaller files). Re-encoding takes about as long as
 the clip, or longer, and loses some detail.
 
@@ -450,7 +460,7 @@ card. Open the image with **Open card image file…**.
 
 DVR Viewer checks for a newer version when it starts and once a day. If there is one, a
 banner offers to install it (**Install**, **Later** or **Skip this version**). Updates are
-downloaded from this page and checked against DVR Viewer's signature before installing.
+downloaded from the [Releases](../../releases) page and checked against DVR Viewer's signature before installing.
 
 - **Settings → Updates** turns automatic checking off, checks now, or includes test
   (pre-release) versions.
@@ -458,8 +468,8 @@ downloaded from this page and checked against DVR Viewer's signature before inst
   GNOME Software, `sudo apt upgrade` / `sudo dnf upgrade`). Packages of test versions
   follow the test channel; to switch, change `stable` / `testing` in
   `/etc/apt/sources.list.d/dvr-viewer.sources` or `/etc/yum.repos.d/dvr-viewer.repo`.
-- **Android:** the banner's **Download** button opens this page; install the new `.apk`
-  over the old one.
+- **Android:** the banner's **Download** button opens the Releases page; install the new
+  `.apk` over the old one.
 
 ## Privacy
 
@@ -470,7 +480,7 @@ recordings or anything else. It connects to the internet only to:
 - look up place names you type in Search, with OpenStreetMap's search and map data services
   (the words you type and the rough area the vehicle drove in are sent, never the route or
   the recordings);
-- check this page for updates (if turned on).
+- check DVR Viewer's GitHub page for updates (if turned on).
 
 The viewer inside the app is only reachable from your own computer.
 
