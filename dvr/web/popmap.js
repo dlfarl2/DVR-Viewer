@@ -122,6 +122,11 @@ async function sendMapScene() {
       startTip = t('map.start', { time: hhmm(d.start) });
       endTip = t('map.end', { time: hhmm(driveEnd(d)) });
     }
+    // The area of the whole drive, known before all its recordings are.
+    if (d && mapState.box && mapState.box.drive === d.id) {
+      const b = mapState.box.bounds;
+      scene.box = [[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]];
+    }
     // Braking and turns where they happened (events.js).
     if (evViz.forId === r.id) {
       scene.events = evViz.events.filter((e) => e.lat || e.lon).map((e) => ({ lat: e.lat, lon: e.lon, o: e.o, kind: e.kind,

@@ -154,8 +154,11 @@ function fit() {
       const p = st.lastPos && st.lastPos.rec === sc.rec && !st.lastPos.noFix ? st.lastPos : { lat: sc.route[0][0], lon: sc.route[0][1], kmh: 0 };
       st.zoomWant = null;
       m.setView([p.lat, p.lon], speedZoom(p.kmh || 0), { animate: false });
-    } else if (view() === 'drive' && st.drive) {
-      m.fitBounds(st.drive.getBounds().extend(st.route.getBounds()), { padding: [30, 30], maxZoom: 17, animate: false });
+    } else if (view() === 'drive' && (st.drive || sc.box)) {
+      const b = L.latLngBounds([]).extend(st.route.getBounds());
+      if (st.drive) b.extend(st.drive.getBounds());
+      if (sc.box) b.extend(sc.box);
+      m.fitBounds(b, { padding: [30, 30], maxZoom: 17, animate: false });
     } else {
       m.fitBounds(st.route.getBounds(), { padding: [30, 30], maxZoom: 17, animate: false });
     }

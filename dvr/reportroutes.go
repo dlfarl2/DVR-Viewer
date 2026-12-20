@@ -160,6 +160,18 @@ func (s *Server) reportRoutes() {
 		writeJSON(w, 200, map[string]any{"tracks": s.driveTracks(r.Context(), ids, r.URL.Query().Get("cached") == "1")})
 	})
 
+	// The area a drive covers, [south, west, north, east] or null: read in a moment, so the
+	// map can show the whole drive before its tracks have been read (see drivebox.go).
+	mux.HandleFunc("/api/drivebox", func(w http.ResponseWriter, r *http.Request) {
+		var ids []int
+		for _, f := range strings.Split(r.URL.Query().Get("ids"), ",") {
+			if n, err := strconv.Atoi(f); err == nil && len(ids) < 200 {
+				ids = append(ids, n)
+			}
+		}
+		writeJSON(w, 200, map[string]any{"box": s.driveBox(r.Context(), ids)})
+	})
+
 	// Satellites in use, from the tracking reports around a recording (the count shown
 	// with the speed): [seconds after the recording's start, satellites]. The reports are
 	// logged every few seconds while moving and every 30 s when still; done is false while
