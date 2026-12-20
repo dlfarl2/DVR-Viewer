@@ -82,13 +82,13 @@ func TestStaleSpeed(t *testing.T) {
 		pts = append(pts, fixPos{T: 10 + int64(i), Lat: last.Lat + float64(i+1)*0.00001, Lon: last.Lon, Kmh: 40})
 	}
 	pts = append(pts, fixPos{T: 15, Lat: last.Lat + 0.00005, Lon: last.Lon, Kmh: 0})
-	if d := noFix(pts, nil, nil); count(d) != 5 || d[9] || !d[10] || d[15] {
+	if d := noFix(pts, nil, nil, nil); count(d) != 5 || d[9] || !d[10] || d[15] {
 		t.Errorf("dropped %d: %v", count(d), d)
 	}
 	// One repeated position while driving (the DVR does that now and then) stays.
 	rep := driving(0, 10, 36, -82, 30)
 	rep[5].Lat, rep[5].Lon = rep[4].Lat, rep[4].Lon
-	if d := noFix(rep, nil, nil); count(d) != 0 {
+	if d := noFix(rep, nil, nil, nil); count(d) != 0 {
 		t.Errorf("one repeat: dropped %d", count(d))
 	}
 }

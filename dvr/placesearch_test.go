@@ -364,8 +364,16 @@ func TestPlaceRoutes(t *testing.T) {
 	if m := do("GET", "/api/places?q=", ""); m["_code"] != 400.0 {
 		t.Fatal("empty place accepted")
 	}
-	if m := do("GET", "/api/index", ""); m["saved"].(float64) <= 0 {
-		t.Fatalf("index %v", m)
+	// The index is written to disk just after it's complete: wait for that.
+	for i := 0; ; i++ {
+		m := do("GET", "/api/index", "")
+		if m["saved"].(float64) > 0 {
+			break
+		}
+		if i == 50 {
+			t.Fatalf("index %v", m)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	if m := do("DELETE", "/api/index", ""); m["saved"].(float64) != 0 {
 		t.Fatalf("clear %v", m)

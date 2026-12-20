@@ -15,6 +15,12 @@ package dvr
 // only counts from a real position: the first fix after a stretch without one is often a
 // stop too (the vehicle pulled up while the GPS was still searching), and is kept.
 //
+// At a recording's start or end, where the position next to a stretch is in another
+// recording, the DVR's location log (its tracking reports, every few to 30 seconds) is asked
+// first: a report inside the stretch without a fix (0 satellites) means no fix, one with a
+// fix means a real stop. Only when no report falls inside it are the drive's neighbouring
+// recordings read.
+//
 // The speed can go stale too: after the vehicle stops (or as the fix is lost) the DVR keeps
 // writing the last speed for a few seconds while the position stays put, then drops it to
 // 0. A stretch of noFixStale seconds or more where the vehicle covers under a quarter of the
@@ -58,10 +64,28 @@ func metres(a, b fixPos) float64 {
 	return math.Hypot(dx, dy)
 }
 
+// fixVerdict says from the location log whether the GPS had a fix between two times
+// (recorder clock): 0 no fix, 1 a fix, -1 not known (no report then).
+type fixVerdict func(from, to int64) int
+
+// satVerdict is fixVerdict over reports sorted by time: any report without a fix in the
+// span means no fix.
+func satVerdict(pts []jtPoint, from, to int64) int {
+	v := -1
+	for i := sort.Search(len(pts), func(i int) bool { return pts[i].T >= from }); i < len(pts) && pts[i].T <= to; i++ {
+		if pts[i].Status&2 == 0 || pts[i].Sats == 0 {
+			return 0
+		}
+		v = 1
+	}
+	return v
+}
+
 // noFix marks the positions of pts that are frozen stretches without a fix. before and
 // after are where the vehicle was before and after pts (from the drive's other recordings), or
 // nil if unknown: they are searched for the first position that differs from a stretch.
-func noFix(pts []fixPos, before, after []fixPos) []bool {
+// log, if not nil, decides stretches at either end of pts when it knows.
+func noFix(pts []fixPos, before, after []fixPos, log fixVerdict) []bool {
 	drop := make([]bool, len(pts))
 	for i := 0; i < len(pts); {
 		j := i
@@ -69,6 +93,15 @@ func noFix(pts []fixPos, before, after []fixPos) []bool {
 			j++
 		}
 		if pts[i].Kmh == 0 && j-i+1 >= noFixMinRun {
+			if log != nil && (i == 0 || j == len(pts)-1) {
+				if v := log(pts[i].T, pts[j].T); v >= 0 {
+					for k := i; k <= j; k++ {
+						drop[k] = v == 0
+					}
+					i = j + 1
+					continue
+				}
+			}
 			at := pts[i]
 			moved := func(q fixPos) bool { return q.Lat != at.Lat || q.Lon != at.Lon }
 			var in, out *fixPos
@@ -77,7 +110,7 @@ func noFix(pts []fixPos, before, after []fixPos) []bool {
 					in = &pts[i-1]
 				}
 			} else if len(before) > 0 {
-				bad := noFix(before, nil, nil)
+				bad := noFix(before, nil, nil, nil)
 				for k := len(before) - 1; k >= 0; k-- { // latest first
 					if moved(before[k]) {
 						if !bad[k] {
@@ -130,16 +163,30 @@ func (s *Server) dropNoFix(c *Card, r *Recording, pts []TrackPoint) []TrackPoint
 		fp[i] = fixPos{T: r.Start.Unix() + int64(p.Offset), Lat: p.Lat, Lon: p.Lon, Kmh: p.Speed}
 	}
 	var before, after []fixPos
-	frozenStart := fp[0].Kmh == 0 && fp[1].Lat == fp[0].Lat && fp[1].Lon == fp[0].Lon
+	log := s.fixLog()
+	// The frozen stretch at either end, if any: decided by the location log when it can,
+	// else by the neighbouring recordings.
+	same := func(a, b fixPos) bool { return a.Kmh == 0 && b.Kmh == 0 && a.Lat == b.Lat && a.Lon == b.Lon }
 	n := len(fp) - 1
-	frozenEnd := fp[n].Kmh == 0 && fp[n-1].Lat == fp[n].Lat && fp[n-1].Lon == fp[n].Lon
-	if frozenStart {
-		before = s.driveFixes(c, r, -1)
+	if same(fp[0], fp[1]) {
+		k := 1
+		for k < n && same(fp[0], fp[k+1]) {
+			k++
+		}
+		if log == nil || log(fp[0].T, fp[k].T) < 0 {
+			before = s.driveFixes(c, r, -1)
+		}
 	}
-	if frozenEnd {
-		after = s.driveFixes(c, r, +1)
+	if same(fp[n], fp[n-1]) {
+		k := n - 1
+		for k > 0 && same(fp[n], fp[k-1]) {
+			k--
+		}
+		if log == nil || log(fp[k].T, fp[n].T) < 0 {
+			after = s.driveFixes(c, r, +1)
+		}
 	}
-	drop := noFix(fp, before, after)
+	drop := noFix(fp, before, after, log)
 	out := pts[:0:0]
 	for i, p := range pts {
 		if !drop[i] {
@@ -147,6 +194,16 @@ func (s *Server) dropNoFix(c *Card, r *Recording, pts []TrackPoint) []TrackPoint
 		}
 	}
 	return out
+}
+
+// fixLog is the location log's verdict on fixes, once the card's reports have been read.
+func (s *Server) fixLog() fixVerdict {
+	x := s.reports()
+	if x == nil || !x.status().Done {
+		return nil
+	}
+	pts := x.points()
+	return func(from, to int64) int { return satVerdict(pts, from, to) }
 }
 
 // driveFixes gives positions from the recordings just before r (dir -1, in time order) or
@@ -240,7 +297,7 @@ func (r *idxRec) dropNoFix() {
 		t, lat, lon, kmh := r.at(k)
 		fp[k] = fixPos{T: t, Lat: lat, Lon: lon, Kmh: kmh}
 	}
-	drop := noFix(fp, nil, nil)
+	drop := noFix(fp, nil, nil, nil)
 	p := r.P[:0]
 	for k := 0; k < n; k++ {
 		if !drop[k] {

@@ -33,7 +33,7 @@ func TestNoFix(t *testing.T) {
 	// Starting out: the last position, frozen, until the first fix
 	// a few hundred metres away.
 	pts := append(frozen(0, 200, 40.18614, -105.76506), driving(200, 30, 40.18772, -105.76564, 60)...)
-	if d := noFix(pts, nil, nil); count(d) != 200 || d[200] {
+	if d := noFix(pts, nil, nil, nil); count(d) != 200 || d[200] {
 		t.Errorf("start-up: dropped %d", count(d))
 	}
 	// A real stop with the receiver holding the position: arrives and leaves from there.
@@ -41,35 +41,35 @@ func TestNoFix(t *testing.T) {
 	last := stop[len(stop)-1]
 	stop = append(stop, frozen(20, 40, last.Lat+0.00002, last.Lon)...)
 	stop = append(stop, driving(60, 20, last.Lat+0.00003, last.Lon, 10)...)
-	if d := noFix(stop, nil, nil); count(d) != 0 {
+	if d := noFix(stop, nil, nil, nil); count(d) != 0 {
 		t.Errorf("a real stop: dropped %d", count(d))
 	}
 	// Frozen, a jump, frozen again, then pulling away from there:
 	// the first stretch had no fix; the second is the vehicle stopped where the fix found it.
 	two := append(frozen(0, 90, 40.18350, -105.77039), frozen(90, 370, 40.18915, -105.76777)...)
 	two = append(two, driving(460, 20, 40.18917, -105.76762, 5)...)
-	if d := noFix(two, nil, nil); count(d) != 90 || d[90] {
+	if d := noFix(two, nil, nil, nil); count(d) != 90 || d[90] {
 		t.Errorf("two stretches: dropped %d", count(d))
 	}
 	// ...and the same seen from the next recording: what came before is no reason to drop.
-	if d := noFix(frozen(460, 60, 40.18915, -105.76777), two[:200], nil); count(d) != 0 {
+	if d := noFix(frozen(460, 60, 40.18915, -105.76777), two[:200], nil, nil); count(d) != 0 {
 		t.Errorf("after a stretch without a fix: dropped %d", count(d))
 	}
 	// A whole recording frozen: told only by the drive around it.
 	all := frozen(1000, 100, 40.1, -105.1)
-	if d := noFix(all, nil, nil); count(d) != 0 {
+	if d := noFix(all, nil, nil, nil); count(d) != 0 {
 		t.Errorf("no neighbours: dropped %d", count(d))
 	}
 	after := append(frozen(1100, 30, 40.1, -105.1), driving(1130, 5, 40.11, -105.1, 50)...)
-	if d := noFix(all, nil, after); count(d) != 100 {
+	if d := noFix(all, nil, after, nil); count(d) != 100 {
 		t.Errorf("vehicle elsewhere afterwards: dropped %d", count(d))
 	}
 	near := driving(1100, 5, 40.10002, -105.1, 5)
-	if d := noFix(all, nil, near); count(d) != 0 {
+	if d := noFix(all, nil, near, nil); count(d) != 0 {
 		t.Errorf("parked, then drove off from there: dropped %d", count(d))
 	}
 	// Two seconds the same is no stretch.
-	if d := noFix(append(driving(0, 5, 40, -105, 40), frozen(5, 2, 41, -105)...), nil, nil); count(d) != 0 {
+	if d := noFix(append(driving(0, 5, 40, -105, 40), frozen(5, 2, 41, -105)...), nil, nil, nil); count(d) != 0 {
 		t.Errorf("short: dropped %d", count(d))
 	}
 }
@@ -85,5 +85,51 @@ func TestIdxRecDropNoFix(t *testing.T) {
 	}
 	if tt, _, _, kmh := r.at(0); tt != 10 || kmh != 40 {
 		t.Errorf("first left: %d %d", tt, kmh)
+	}
+}
+
+// The location log decides a frozen stretch at either end of a recording when a report
+// falls inside it: 0 satellites (or not located) is no fix, a fix is a real stop.
+func TestNoFixFromLog(t *testing.T) {
+	log := []jtPoint{
+		{T: 10, Status: 0, Sats: 0},  // no fix
+		{T: 140, Status: 2, Sats: 9}, // a fix
+	}
+	if v := satVerdict(log, 0, 20); v != 0 {
+		t.Errorf("a report without a fix: %d, want 0", v)
+	}
+	if v := satVerdict(log, 130, 150); v != 1 {
+		t.Errorf("a report with a fix: %d, want 1", v)
+	}
+	if v := satVerdict(log, 30, 120); v != -1 {
+		t.Errorf("no report: %d, want -1", v)
+	}
+	if v := satVerdict([]jtPoint{{T: 5, Status: 2, Sats: 8}, {T: 6, Status: 2, Sats: 0}}, 0, 10); v != 0 {
+		t.Errorf("any report without a fix: %d, want 0", v)
+	}
+	verdict := func(from, to int64) int { return satVerdict(log, from, to) }
+
+	// Frozen from the start, nothing to compare with: kept without the log, dropped with it.
+	start := append(frozen(0, 30, 40.1, -105.1), driving(30, 60, 40.1, -105.1, 40)...)
+	if d := noFix(start, nil, nil, nil); count(d) != 0 {
+		t.Errorf("without the log: %d dropped, want 0", count(d))
+	}
+	if d := noFix(start, nil, nil, verdict); count(d) != 30 || d[30] {
+		t.Errorf("log says no fix: %d dropped, want the 30 frozen", count(d))
+	}
+	// Frozen at the end, and the next recording shows the vehicle elsewhere (which alone
+	// would drop it), but the log says it had a fix: a real stop, kept.
+	end := append(driving(70, 60, 40.1, -105.1, 40), frozen(130, 30, 40.2, -105.1)...)
+	after := driving(160, 5, 40.3, -105.1, 40)
+	if d := noFix(end, nil, after, nil); count(d) != 30 {
+		t.Errorf("without the log: %d dropped, want 30", count(d))
+	}
+	if d := noFix(end, nil, after, verdict); count(d) != 0 {
+		t.Errorf("log says a fix: %d dropped, want 0", count(d))
+	}
+	// A stretch in the middle is still judged by the positions round it.
+	mid := append(append(driving(0, 5, 40.1, -105.1, 40), frozen(5, 10, 40.5, -105.1)...), driving(15, 5, 40.5, -105.1, 40)...)
+	if d := noFix(mid, nil, nil, func(int64, int64) int { return 1 }); count(d) != 10 {
+		t.Errorf("middle stretch: %d dropped, want 10", count(d))
 	}
 }
