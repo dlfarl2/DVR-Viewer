@@ -49,7 +49,7 @@ func TestQualityAndSize(t *testing.T) {
 			"-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path).Output()
 		return dims, strings.TrimSpace(string(fr))
 	}
-	from, to := "2026-12-10 09:48:00", "2026-12-10 09:48:10"
+	from, to := recAt(t, c, 1434, 16, 0), recAt(t, c, 1434, 26, 0)
 
 	// Combined, 3 cameras: full detail = 3840×2160; 720p = 1280×720.
 	for size, want := range map[string]string{"full": "3840,2160", "720": "1280,720", "": "1920,1080"} {
@@ -100,7 +100,7 @@ func TestMapCorner(t *testing.T) {
 	}
 	m := newJobManager(t.TempDir(), true)
 	for pos, want := range map[string]string{"": "1920,1080", "corner": "1920,1080", "beside": "1920,1080"} {
-		j, err := m.start(c, exportParams{From: "2026-12-10 09:48:00", To: "2026-12-10 09:48:08", Cameras: []int{0},
+		j, err := m.start(c, exportParams{From: recAt(t, c, 1434, 16, 0), To: recAt(t, c, 1434, 24, 0), Cameras: []int{0},
 			Audio: true, Combine: true, Overlay: true, MapInVideo: true, MapPos: pos, Quality: "small"})
 		if err != nil {
 			t.Fatal(err)

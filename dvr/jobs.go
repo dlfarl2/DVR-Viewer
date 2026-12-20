@@ -237,11 +237,11 @@ func parseSegments(p exportParams) ([]jobSeg, error) {
 	for _, sp := range in {
 		from, err := time.Parse(timeLayout, strings.TrimSpace(sp.From))
 		if err != nil {
-			return nil, fmt.Errorf("start time must look like 2026-12-10 09:47:44")
+			return nil, fmt.Errorf("start time must look like 2026-06-15 14:30:00")
 		}
 		to, err := time.Parse(timeLayout, strings.TrimSpace(sp.To))
 		if err != nil {
-			return nil, fmt.Errorf("end time must look like 2026-12-10 09:52:33")
+			return nil, fmt.Errorf("end time must look like 2026-06-15 14:35:00")
 		}
 		if !to.After(from) {
 			return nil, fmt.Errorf("the end time must be after the start time")

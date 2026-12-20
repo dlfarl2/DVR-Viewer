@@ -210,7 +210,7 @@ measured by the DVR's G-sensor; turns are worked out from the GPS speed and dire
 checked against the G-sensor. Both are read once a second, so they are a guide rather than
 a measurement: very short jolts (a pothole, say) don't show.
 
-Where the GPS had no fix (often for the first few minutes after the van starts) the DVR
+Where the GPS had no fix (often for the first few minutes after the vehicle starts) the DVR
 still writes a position, the last one it had, with a speed of 0. DVR Viewer leaves those
 out and shows **no GPS fix** instead of a speed; the speed curve has a gap there.
 

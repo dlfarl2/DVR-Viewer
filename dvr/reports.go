@@ -6,7 +6,7 @@ package dvr
 //     the routes of drives whose video has been recorded over, and the alarm and status
 //     flags behind the DVR health panel;
 //   - its log (start-ups, recording, video loss, the mobile module...).
-// Both are in storage mode 1's header. The reports (about 440 MB on a 256 GB card) are
+// Both are in storage mode 1's header. The reports (a few hundred MB on a large card) are
 // read once per opening, in the background, giving way to the viewer like the location
 // index does.
 

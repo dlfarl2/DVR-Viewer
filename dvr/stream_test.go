@@ -17,15 +17,8 @@ func TestStreamMulti(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var id = -1
-	for _, r := range c.Recordings {
-		if r.StartText == "2026-12-10 09:47:44" {
-			id = r.ID
-		}
-	}
-	if id < 0 {
-		t.Skip("test recording not on this image")
-	}
+	id := 1434            // on the full test card: three cameras, recordings right before and after
+	recAt(t, c, id, 0, 0) // skips if it isn't on this image
 	start := map[int]string{}
 	vbytes := map[int]int{}
 	abytes := 0

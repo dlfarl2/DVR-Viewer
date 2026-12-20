@@ -1,23 +1,23 @@
 package dvr
 
-// GPS without a fix. Until its GPS has a fix (for minutes after the van starts, sometimes)
+// GPS without a fix. Until its GPS has a fix (for minutes after the vehicle starts, sometimes)
 // or when it loses one, the DVR doesn't leave its position out: it keeps writing the last
 // position it had, unchanged, with a speed of 0, and marks it as a valid position. Shown
-// as it is, the van seems parked while the video shows it driving.
+// as it is, the vehicle seems parked while the video shows it driving.
 //
 // Nothing in a packet header tells such a position from a real one (see docs/FORMAT.md),
 // but a stretch of them gives itself away: the position stays exactly the same (a real fix
 // moves a little every second, even standing still, unless the receiver holds it while
-// stopped), the speed is 0, and the van is somewhere else when the stretch ends or was
+// stopped), the speed is 0, and the vehicle is somewhere else when the stretch ends or was
 // somewhere else just before it began: further than it could get from standing still in
 // the second or so between. Such stretches are left out; a real stop (the receiver holding
-// the position at a red light, say) starts and ends where the van is, and stays. A jump
+// the position at a red light, say) starts and ends where the vehicle is, and stays. A jump
 // only counts from a real position: the first fix after a stretch without one is often a
-// stop too (the van pulled up while the GPS was still searching), and is kept.
+// stop too (the vehicle pulled up while the GPS was still searching), and is kept.
 //
-// The speed can go stale too: after the van stops (or as the fix is lost) the DVR keeps
+// The speed can go stale too: after the vehicle stops (or as the fix is lost) the DVR keeps
 // writing the last speed for a few seconds while the position stays put, then drops it to
-// 0. A stretch of noFixStale seconds or more where the van covers under a quarter of the
+// 0. A stretch of noFixStale seconds or more where the vehicle covers under a quarter of the
 // distance its speed says (and the speed is worth counting) is left out as well.
 
 import (
@@ -28,14 +28,14 @@ import (
 
 const (
 	noFixMinRun = 3  // positions in a frozen stretch, at least
-	noFixJump   = 50 // metres between a stretch and the van's position next to it
+	noFixJump   = 50 // metres between a stretch and the vehicle's position next to it
 	noFixChain  = 10 // seconds between recordings of one drive, at most
-	noFixLook   = 3  // recordings looked through for the van's position on either side
+	noFixLook   = 3  // recordings looked through for the vehicle's position on either side
 	noFixSample = 64 // packets between positions read from a recording not yet indexed (about 8 s)
 	noFixStale  = 3  // seconds in a row the speed must disagree with the position
 )
 
-// stale: at b the speed says the van moved much further since a than it did.
+// stale: at b the speed says the vehicle moved much further since a than it did.
 func stale(a, b fixPos) bool {
 	dt := float64(b.T - a.T)
 	if b.Kmh < evMinKmh || dt < 1 || dt > 2 {
@@ -59,7 +59,7 @@ func metres(a, b fixPos) float64 {
 }
 
 // noFix marks the positions of pts that are frozen stretches without a fix. before and
-// after are where the van was before and after pts (from the drive's other recordings), or
+// after are where the vehicle was before and after pts (from the drive's other recordings), or
 // nil if unknown: they are searched for the first position that differs from a stretch.
 func noFix(pts []fixPos, before, after []fixPos) []bool {
 	drop := make([]bool, len(pts))

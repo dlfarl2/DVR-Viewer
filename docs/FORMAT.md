@@ -1,7 +1,6 @@
 # Teswell DVR SD card format
 
-Worked out from a 256 GB card recorded by a 4-camera Teswell MDVR (sold in the US as the
-American Bus Video RSD4FH series), and confirmed against the vendor's DvrPlayer
+Worked out from cards recorded by a Teswell MDVR (RSD4FH series), and confirmed against the vendor's DvrPlayer
 V2.37.25.07.29: its web player (`webVideo/server.js` and `index.html`) and, for the
 recording types, log, and G-sensor below, the tables and reads in `DVR_Player.exe`
 itself. All sector numbers are 512-byte sectors from the start of the card. Values marked
@@ -61,7 +60,7 @@ recording, and no type-1 recording is followed by a gap. Normal recordings are 4
 
 The card is a loop. The header's count covers the current pass; entries from the previous
 pass follow in the same table and stay playable until their sectors are recorded over.
-Observed: 685 current + 751 older entries, about 3 months of normal use on 256 GB.
+Observed: the previous pass's entries can outnumber the current pass's.
 
 ## Recording data: 64 KiB packets (128 sectors)
 
@@ -93,20 +92,20 @@ its G-sensor graph. *Observed*: byte 54 sits around +11 (gravity, so roughly 0.1
 step), byte 52 rises when braking and falls when accelerating (forward/back), and byte 53
 rises in turns (sideways). The units are not stated where the vendor code reads them.
 
-*Checked against the GPS* (12 hours of driving, one card): byte 52 follows the GPS's
+*Checked against the GPS* (test recordings): byte 52 follows the GPS's
 forward acceleration at about 11.1 steps per g (gravity on byte 54: 11.4 steps), positive
 when slowing, about 2 s ahead of the GPS speed (which lags); when it showed 0.3 g for 2 s
 the GPS speed fell within a few seconds 88% of the time. Byte 53 reads far lower than the
 GPS's sideways estimate (about 0.16 g where the GPS says 0.4 g or more) but is steady on
-straight roads (sd 0.02 g); it read negative when turning right. The offsets depend on how
+straight roads (sd 0.02 g), and reads negative in right turns. The offsets depend on how
 the recorder is mounted and the road's slope: take the median while driving as zero.
 
 GPS without a fix (*observed*): the DVR keeps writing the last position, unchanged, with a
 speed of 0 (for minutes after starting, sometimes) and marks it valid; nothing in the header
 tells it apart. After stopping or losing the fix it can also repeat the last speed for a
 few seconds while the position stays put, then write 0. See `dvr/nofix.go`.
- Observed streams: three 1920x1080 cameras and one 1280x720 camera at
-25 fps; audio only in camera 1's packets.
+ Observed streams: 1920x1080 or 1280x720 per camera, at the frame rate set
+on the recorder; audio only in camera 1's packets.
 
 To play one camera: walk the packets from the start sector, keep those whose byte 8
 matches, and start output at the first SPS (`00 00 00 01 67`).
@@ -166,14 +165,14 @@ Messages (byte 10), from DvrPlayer's log view:
 | 20 | HDD bad reboot | | |
 | 21-24 | Web login in / out, web parameters set / get | | |
 
-*Observed* on the card: each start-up logs video loss (on the unconnected camera), open
+*Observed* on the card: each start-up logs video loss (for any camera input with nothing connected), open
 device and start record; while driving, 4G power off / 4G start OK / SIM card detected
 repeat every 203 s. No stop-record entries: power is simply cut.
 
 ## Queued tracking reports: area at header byte 72 (*observed*)
 
 The DVR keeps JT/T 808 location reports for a tracking server here, whether or not it can
-send them (the card's DVR had no SIM). After a header sector and one empty sector, each
+send them (without a SIM card they are never sent). After a header sector and one empty sector, each
 512-byte sector holds one report: a u16 big-endian length, then a JT/T 808 "location
 information" body (all big-endian):
 

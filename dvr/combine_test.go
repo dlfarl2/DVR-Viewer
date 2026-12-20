@@ -28,17 +28,17 @@ func TestCombined(t *testing.T) {
 	}
 	m := newJobManager(out, true)
 	cases := []exportParams{
-		{From: "2026-12-10 09:48:00", To: "2026-12-10 09:48:20", Cameras: []int{0, 1, 2}, Audio: true,
-			Combine: true, Overlay: true, MapInVideo: true, LabelOffset: -5 * 3600, Mph: true,
-			NameFrom: "2026-12-10 04:48:00", NameTo: "2026-12-10 04:48:20"},
-		{From: "2026-12-10 09:42:40", To: "2026-12-10 09:43:10", Cameras: []int{1}, Audio: true,
+		{From: recAt(t, c, 1434, 16, 0), To: recAt(t, c, 1434, 36, 0), Cameras: []int{0, 1, 2}, Audio: true,
+			Combine: true, Overlay: true, MapInVideo: true, LabelOffset: -7 * 3600, Mph: true,
+			NameFrom: recAt(t, c, 1434, 16, -7*3600), NameTo: recAt(t, c, 1434, 36, -7*3600)},
+		{From: recAt(t, c, 1432, 274, 0), To: recAt(t, c, 1433, 14, 0), Cameras: []int{1}, Audio: true,
 			Combine: true, Overlay: true},
 		// Joined: three clips (different days and clock offsets), grid + map + label + chapters.
 		{Cameras: []int{0, 1, 2}, Audio: true, Combine: true, Overlay: true, MapInVideo: true, Mph: true, Chapters: true,
 			Segments: []segmentParam{
-				{From: "2026-12-10 09:40:00", To: "2026-12-10 09:40:20", Label: "2026-12-10 04:40:00", LabelOffset: -5 * 3600},
-				{From: "2026-10-26 22:50:30", To: "2026-10-26 22:50:50", Label: "2026-10-26 18:50:30", LabelOffset: -4 * 3600},
-				{From: "2026-12-10 09:47:50", To: "2026-12-10 09:48:05", Label: "2026-12-10 04:47:50", LabelOffset: -5 * 3600},
+				{From: recAt(t, c, 1432, 114, 0), To: recAt(t, c, 1432, 134, 0), Label: recAt(t, c, 1432, 114, -7*3600), LabelOffset: -7 * 3600},
+				{From: recAt(t, c, 751, 9, 0), To: recAt(t, c, 751, 29, 0), Label: recAt(t, c, 751, 9, -6*3600), LabelOffset: -6 * 3600},
+				{From: recAt(t, c, 1434, 6, 0), To: recAt(t, c, 1434, 21, 0), Label: recAt(t, c, 1434, 6, -7*3600), LabelOffset: -7 * 3600},
 			}},
 	}
 	for _, p := range cases {

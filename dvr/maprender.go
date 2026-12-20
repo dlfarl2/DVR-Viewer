@@ -1,7 +1,7 @@
 package dvr
 
 // Map frames for combined exports: street map tiles (OpenStreetMap by default) behind the
-// route, with an arrow at the van's position. Tiles are fetched only for the area shown
+// route, with an arrow at the vehicle's position. Tiles are fetched only for the area shown
 // (typically 10-20 tiles per export), with an identifying User-Agent, and kept in memory
 // while DVR Viewer runs, per the OpenStreetMap tile usage policy.
 
@@ -347,7 +347,7 @@ func pointAt(pts []geoPoint, t time.Time) (geoPoint, bool) {
 	return p, true
 }
 
-// frame returns the map with the van's arrow at time t (valid until the next call).
+// frame returns the map with the vehicle's arrow at time t (valid until the next call).
 func (m *mapRenderer) frame(t time.Time) *image.RGBA {
 	copy(m.frameBuf.Pix, m.base.Pix)
 	if p, ok := pointAt(m.pts, t); ok {

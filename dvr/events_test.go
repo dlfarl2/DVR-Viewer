@@ -75,8 +75,8 @@ func TestGTurn(t *testing.T) {
 
 func TestStaleSpeed(t *testing.T) {
 	// Driving, then the speed stays at 40 km/h for 5 s while the position hardly moves,
-	// then 0 (as on the real card): those 5 s go.
-	pts := driving(0, 10, 36, -82, 40)
+	// then 0 (as recorders do): those 5 s go.
+	pts := driving(0, 10, 40, -105, 40)
 	last := pts[len(pts)-1]
 	for i := 0; i < 5; i++ {
 		pts = append(pts, fixPos{T: 10 + int64(i), Lat: last.Lat + float64(i+1)*0.00001, Lon: last.Lon, Kmh: 40})

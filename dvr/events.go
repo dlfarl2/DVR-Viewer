@@ -3,12 +3,12 @@ package dvr
 // Driving events: hard braking and sharp turns, given in g.
 //
 // Braking comes from the recorder's G-sensor (bytes 52-54 of each packet header): its first
-// axis points along the van, positive when it slows, at about gStep steps to 1 g (the same
-// scale gravity shows on the third axis when parked). Checked against the GPS over 12
-// hours of driving on a real card: when the G-sensor showed 0.3 g for 2 s, the GPS speed
+// axis points along the vehicle, positive when it slows, at about gStep steps to 1 g (the same
+// scale gravity shows on the third axis when parked). Checked against the GPS on test
+// recordings: when the G-sensor showed 0.3 g for 2 s, the GPS speed
 // fell within the next few seconds 88% of the time, and the G-sensor was about 2 s ahead
 // of the GPS speed, which lags. Braking found from the GPS speed alone was mostly wrong:
-// the DVR keeps repeating the last speed for a few seconds after the van stops or loses
+// the DVR keeps repeating the last speed for a few seconds after the vehicle stops or loses
 // its fix, then drops it to 0, which looks like a violent stop that never happened.
 // Recordings without G-sensor readings fall back to the GPS speed (its drop over 2-3 s).
 //
@@ -31,8 +31,8 @@ type evSens struct {
 
 // sensFor gives the thresholds for the sensitivity levels: "high" finds only the hardest,
 // "low" anything noticeable, "off" none; anything else is normal. The G-sensor is read
-// once a second in whole steps (about 0.09 g), so its thresholds are at steps: on the real
-// card they gave about 1.7, 6 and 12 braking events an hour of driving.
+// once a second in whole steps (about 0.09 g), so its thresholds are at steps (in testing,
+// from a couple to about a dozen braking events an hour of driving).
 func sensFor(brake, turn string) evSens {
 	var s evSens
 	switch brake {
@@ -77,7 +77,7 @@ type DriveEvent struct {
 const (
 	evMinKmh  = 15   // ignore manoeuvres slower than this
 	evMerge   = 6    // seconds: events of a kind closer than this are one
-	evMaxG    = 0.9  // more than a van can do: a glitch
+	evMaxG    = 0.9  // more than a road vehicle can do: a glitch
 	evTurnWin = 3    // seconds a turn is measured over
 	gStep     = 11.4 // G-sensor steps to 1 g
 	gHold     = 0.7  // braking: each of the 2 seconds at least this share of the threshold
@@ -215,7 +215,7 @@ func gpsBrakeAt(pts []evPoint, i int, th float64) (DriveEvent, bool) {
 }
 
 // recovers: the speed at pts[j], after a drop from pts[i], climbs back more than halfway
-// within 3 s. A van can't; a GPS fix that dropped out and came back can.
+// within 3 s. A road vehicle can't; a GPS fix that dropped out and came back can.
 func recovers(pts []evPoint, i, j int) bool {
 	half := pts[j].Kmh + (pts[i].Kmh-pts[j].Kmh)/2
 	for k := j + 1; k < len(pts) && pts[k].T-pts[j].T <= 3; k++ {
@@ -227,8 +227,8 @@ func recovers(pts []evPoint, i, j int) bool {
 }
 
 // gTurnAgrees: around a turn starting at pts[i] (sign +1 turning right), the G-sensor's
-// sideways axis leans at least gTurnMin the turn's way (on the real card it read negative
-// when turning right).
+// sideways axis leans at least gTurnMin the turn's way (it reads negative in right
+// turns).
 func gTurnAgrees(pts []evPoint, i int, gy func(int) float64, sign float64) bool {
 	sum, n := 0.0, 0
 	for k := max(0, i-1); k < len(pts) && pts[k].T <= pts[i].T+evTurnWin; k++ {

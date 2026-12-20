@@ -162,7 +162,7 @@ func fillPolygon(img *image.RGBA, pts [][2]float64, c color.RGBA) {
 	}
 }
 
-// drawArrow draws the van marker: a filled circle with an arrow pointing along heading.
+// drawArrow draws the vehicle marker: a filled circle with an arrow pointing along heading.
 func drawArrow(img *image.RGBA, cx, cy float64, heading int, scale float64) {
 	fillCircle(img, cx, cy, 13*scale, color.RGBA{255, 255, 255, 255})
 	fillCircle(img, cx, cy, 11*scale, color.RGBA{79, 156, 247, 255})

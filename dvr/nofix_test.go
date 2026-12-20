@@ -30,7 +30,7 @@ func count(d []bool) (n int) {
 }
 
 func TestNoFix(t *testing.T) {
-	// Starting out (like Dec 16, 04:36): the last position, frozen, until the first fix
+	// Starting out: the last position, frozen, until the first fix
 	// a few hundred metres away.
 	pts := append(frozen(0, 200, 40.18614, -105.76506), driving(200, 30, 40.18772, -105.76564, 60)...)
 	if d := noFix(pts, nil, nil); count(d) != 200 || d[200] {
@@ -44,8 +44,8 @@ func TestNoFix(t *testing.T) {
 	if d := noFix(stop, nil, nil); count(d) != 0 {
 		t.Errorf("a real stop: dropped %d", count(d))
 	}
-	// Frozen, a jump, frozen again, then pulling away from there (like Dec 10, 06:53-07:01):
-	// the first stretch had no fix; the second is the van stopped where the fix found it.
+	// Frozen, a jump, frozen again, then pulling away from there:
+	// the first stretch had no fix; the second is the vehicle stopped where the fix found it.
 	two := append(frozen(0, 90, 40.18350, -105.77039), frozen(90, 370, 40.18915, -105.76777)...)
 	two = append(two, driving(460, 20, 40.18917, -105.76762, 5)...)
 	if d := noFix(two, nil, nil); count(d) != 90 || d[90] {
@@ -62,7 +62,7 @@ func TestNoFix(t *testing.T) {
 	}
 	after := append(frozen(1100, 30, 40.1, -105.1), driving(1130, 5, 40.11, -105.1, 50)...)
 	if d := noFix(all, nil, after); count(d) != 100 {
-		t.Errorf("van elsewhere afterwards: dropped %d", count(d))
+		t.Errorf("vehicle elsewhere afterwards: dropped %d", count(d))
 	}
 	near := driving(1100, 5, 40.10002, -105.1, 5)
 	if d := noFix(all, nil, near); count(d) != 0 {

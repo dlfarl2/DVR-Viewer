@@ -200,7 +200,7 @@ beta and rc numbers 1–99.
 ## Android app
 
 An Android version reads the card through a USB card reader plugged into the phone (USB-C
-or OTG), for checking footage in the van. It runs the same `dvr` code (via `mobile/` and
+or OTG), for checking footage on the spot. It runs the same `dvr` code (via `mobile/` and
 `gomobile`) and shows the same viewer in a WebView; a small Java class reads the card with
 USB mass-storage commands, strictly read-only. Requires Android 10 or newer.
 
@@ -248,8 +248,8 @@ and list them in `dvr-manifest.txt` (format in `source.go` and `docs/FORMAT.md`)
 ### Making a test SD card
 
 `dev/make-test-card` writes a partial card image folder onto a spare SD card (16 GB or
-larger), so the desktop and Android apps can be tested with a real card while the real
-one stays in the van. The card's header has to stay at sector 20480000 (about 10.5 GB in),
+larger), so the desktop and Android apps can be tested with a real SD card while the
+original stays in the recorder. The card's header has to stay at sector 20480000 (about 10.5 GB in),
 so the copied pieces are packed in right after it and the recording list is corrected to
 their new positions. Recordings whose video wasn't copied are still listed, as "no data".
 
@@ -269,7 +269,7 @@ sudo go run ./dev/make-test-card ~/dvr-sample /dev/rdisk6
 diskutil eject /dev/disk6
 ```
 
-The partition ends well before the DVR data starts at about 10.5 GB. The real card's
+The partition ends well before the DVR data starts at about 10.5 GB. The original card's
 exact partition start and FAT volume ID weren't captured, so those details differ; the
 apps don't use them.
 

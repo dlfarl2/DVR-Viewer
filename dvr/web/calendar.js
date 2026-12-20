@@ -48,7 +48,7 @@ function renderCalendar() {
   if (!days.includes(cal.day)) cal.day = state.current && state.byDay.has(state.current.shownDay) ? state.current.shownDay : [...state.byDay.keys()].sort().pop() || last;
   if (!cal.month || cal.month < first.slice(0, 7) || cal.month > last.slice(0, 7)) cal.month = cal.day.slice(0, 7);
   const span = Math.round((parseTime(last + ' 00:00:00') - parseTime(first + ' 00:00:00')) / 864e5) + 1;
-  // "Sep 14 – Dec 10, 2026": a date range written the way the language writes one.
+  // "Mar 3 – Jun 15, 2026": a date range written the way the language writes one.
   const d0 = parseTime(first + ' 00:00:00'), d1 = parseTime(last + ' 00:00:00');
   let range;
   try { range = new Intl.DateTimeFormat(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' }).formatRange(d0, d1); }

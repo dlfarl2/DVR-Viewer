@@ -112,7 +112,7 @@ func TestLayoutsRender(t *testing.T) {
 	}
 	for _, tc := range cases {
 		p := tc.p
-		p.From, p.To, p.Audio, p.Quality = "2026-12-10 09:48:00", "2026-12-10 09:48:06", true, "small"
+		p.From, p.To, p.Audio, p.Quality = recAt(t, c, 1434, 16, 0), recAt(t, c, 1434, 22, 0), true, "small"
 		j, err := m.start(c, p)
 		if err != nil {
 			t.Fatal(err)

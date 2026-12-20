@@ -29,9 +29,9 @@ func TestExport(t *testing.T) {
 		from, to string
 		camera   int
 	}{
-		{"single", "2026-12-10 09:48:00", "2026-12-10 09:49:00", 0},
-		{"across", "2026-12-10 09:42:00", "2026-12-10 09:48:30", 1},
-		{"whole", "2026-12-10 09:38:06", "2026-12-10 09:42:55", 2},
+		{"single", recAt(t, c, 1434, 16, 0), recAt(t, c, 1434, 76, 0), 0},
+		{"across", recAt(t, c, 1432, 234, 0), recAt(t, c, 1434, 46, 0), 1},
+		{"whole", recAt(t, c, 1432, 0, 0), recAt(t, c, 1432, 289, 0), 2},
 	}
 	for _, tc := range cases {
 		from, _ := time.Parse("2006-01-02 15:04:05", tc.from)
@@ -65,9 +65,9 @@ func TestExportJoined(t *testing.T) {
 	}
 	p := func(s string) time.Time { v, _ := time.Parse(timeLayout, s); return v }
 	segs := []timeRange{
-		{p("2026-10-26 22:50:30"), p("2026-10-26 22:50:50")},
-		{p("2026-12-10 09:40:00"), p("2026-12-10 09:40:30")},
-		{p("2026-12-10 09:52:20"), p("2026-12-10 09:53:10")}, // spans two recordings
+		{p(recAt(t, c, 751, 9, 0)), p(recAt(t, c, 751, 29, 0))},
+		{p(recAt(t, c, 1432, 114, 0)), p(recAt(t, c, 1432, 144, 0))},
+		{p(recAt(t, c, 1434, 276, 0)), p(recAt(t, c, 1435, 36, 0))}, // spans two recordings
 	}
 	f, err := os.Create(out + "/joined.mov")
 	if err != nil {
