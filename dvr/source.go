@@ -47,6 +47,14 @@ type piece struct {
 
 type pieceReader struct{ pieces []piece }
 
+// partial tells whether the card was opened from a partial copy (a folder of pieces). Such
+// a copy never writes the saved index or location log: they belong to the card and are
+// shared by every copy of it, and a partial copy would save them with holes.
+func (c *Card) partial() bool {
+	_, ok := c.f.(*pieceReader)
+	return ok
+}
+
 func openPieces(manifest string) (DiskReader, error) {
 	mf, err := os.Open(manifest)
 	if err != nil {

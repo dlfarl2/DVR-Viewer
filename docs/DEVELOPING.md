@@ -245,7 +245,9 @@ this repository (`.gitignore` excludes `*.bin`, `*.img` and `dvr-manifest.txt`).
 without the card, make a partial card image: copy pieces of a card with `dd` into a folder
 and list them in `dvr-manifest.txt` (format in `source.go` and `docs/FORMAT.md`). Open the
 folder with **File → Open Card Image Folder…** in the desktop app (it isn't in the open
-dialog), or give its path to `dvrv`.
+dialog), or give its path to `dvrv`. A partial copy never reads or writes the saved location index or
+location log: those are named after the card and shared by every copy of it, and a copy
+with holes would save them incomplete.
 
 ### Making a test SD card
 

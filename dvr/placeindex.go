@@ -31,7 +31,7 @@ import (
 
 const (
 	indexStride  = 8 // packets between samples: about one position a second (driving events need it)
-	indexVersion = 3 // 2: one a second, with heading; 3: with the G-sensor
+	indexVersion = 4 // 2: one a second, with heading; 3: with the G-sensor; 4: one saved by a partial card copy, with empty entries, is read again
 	idxW         = 8 // values per position
 )
 
@@ -222,7 +222,7 @@ func newPlaceIndex(c *Card, dir string, act *cardActivity) *placeIndex {
 	for _, r := range c.Recordings {
 		x.byKey[recKey(r)] = r
 	}
-	if dir != "" {
+	if dir != "" && !c.partial() { // a partial copy doesn't save (Card.partial)
 		x.path = filepath.Join(dir, x.key+".json.gz")
 		x.load()
 	}

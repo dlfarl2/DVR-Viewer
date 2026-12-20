@@ -156,3 +156,26 @@ func TestExportSound(t *testing.T) {
 	check("separate files", run(sound{On: true, Cam: -1, Own: true}), map[int]byte{0: 0x11, 1: 0x22})
 	check("combined, camera 2 chosen", run(sound{On: true, Cam: 1, Own: false}), map[int]byte{0: 0x22, 1: 0x22})
 }
+
+// A partial card copy (a folder of pieces) neither reads nor writes the saved index and
+// location log, which belong to the card.
+func TestPartialCopyDoesNotSave(t *testing.T) {
+	c, _, _ := soundCard(t)
+	if c.partial() {
+		t.Fatal("a whole card image counted as partial")
+	}
+	dir := t.TempDir()
+	if x := newPlaceIndex(c, dir, &cardActivity{}); x.path == "" {
+		t.Error("a whole card image gets no saved index")
+	}
+	c.f = &pieceReader{}
+	if !c.partial() {
+		t.Fatal("a folder of pieces not counted as partial")
+	}
+	if x := newPlaceIndex(c, dir, &cardActivity{}); x.path != "" {
+		t.Error("a partial copy would save the index")
+	}
+	if x := newCardReports(c, &cardActivity{}, dir); x.path != "" {
+		t.Error("a partial copy would save the location log")
+	}
+}

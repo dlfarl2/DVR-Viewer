@@ -154,7 +154,7 @@ type cardReports struct {
 
 func newCardReports(c *Card, act *cardActivity, dir string) *cardReports {
 	x := &cardReports{card: c, act: act}
-	if dir != "" {
+	if dir != "" && !c.partial() {
 		x.path = filepath.Join(dir, cardKey(c)+".reports.gz")
 	}
 	return x

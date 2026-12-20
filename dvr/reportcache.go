@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 )
 
-const reportCacheVersion = 1
+const reportCacheVersion = 2 // 2: one saved by a partial card copy (with holes) is read again
 
 type reportFile struct {
 	Version      int
