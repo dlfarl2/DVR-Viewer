@@ -131,16 +131,55 @@ The same `desktop/` app as `.deb` (Ubuntu 22.04+, Debian 12+, Mint, Pop!_OS) and
 - Installs `/usr/bin/dvr-viewer`, a menu entry, icons, the polkit policy and a read-me in
   `/usr/share/doc/dvr-viewer`.
 
+## Version numbers
+
+[Semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`, optionally with a test label.
+
+**Before 1.0** (the version starts with 0: early, things may still change):
+- `0.MINOR.0` (0.2.0, 0.3.0): new features, or a change to how something works.
+- `0.x.PATCH` (0.2.1): fixes only, no new features.
+
+**1.0.0** is the first finished version, released when:
+- the features wanted for a first finished version are all in;
+- it has been used on real cards for a few weeks with no known serious problems;
+- each system (Mac, Windows, Linux, Android) has been installed and checked at least once;
+- the user guide matches the app.
+
+**From 1.0 on:**
+- **MAJOR** (2.0.0): something that used to work stops working or needs users to act, such
+  as dropping an older system version or resetting saved settings or data.
+- **MINOR** (1.1.0): new features that change nothing for existing users.
+- **PATCH** (1.0.1): fixes only.
+
+**Labels** for versions that aren't finished:
+
+| Label | Meaning | Who gets it |
+|---|---|---|
+| `-dev.N` | Every test build (N = the Actions run). Not a release. | Downloads on the run's Actions page, kept 3 days |
+| `-beta.N` | Every feature planned for that version is in; from now on, fixes only | Release marked *Pre-release*; `testing` update channel only |
+| `-rc.N` | Believed ready; if a week of use finds no problems, the same code is released without a label | Same as beta |
+| none | The finished version | Everyone (`stable` and `testing` channels) |
+
+Alpha versions (`-alpha.N`) are not used: test builds do that job. Betas and release
+candidates are optional; a small version (a fix, or anything before 1.0 that has had a
+few days of use as test builds) can go straight to the finished version.
+
+**The `VERSION` file** holds the version being worked on. Right after a release it moves on
+to the next minor version (after 0.1.0, to 0.2.0); if a fix is needed first, it becomes
+0.1.1 instead.
+
+**Limits** set by the Android version code (`android/build-apk.sh`): minor 0–99, patch 0–9,
+beta and rc numbers 1–99.
+
 ## Releases and updates
 
-- **Version:** the `VERSION` file holds the next version (e.g. `0.1.0`). Builds from pushes
-  to `main` (and branch builds started by hand) are development builds (`0.1.0-dev.<run>`).
-  They are downloads on their run's Actions page only (not releases), kept 3 days.
-- **Releasing:** create or edit `release/next.md` (first line `# 0.1.0-beta.1`, then the release notes)
+- **Test builds:** pushes to `main` (and branch builds started by hand) build `VERSION` +
+  `-dev.<run>` (see [Version numbers](#version-numbers)).
+- **Releasing:** create or edit `release/next.md` (first line `# 0.1.0` or `# 0.2.0-beta.1`, then the release notes)
   and push it to `main`; or push an annotated tag `v0.1.0-beta.1` (its message is the notes);
   or use *Run workflow* on the Release workflow's Actions page. A version is released once
   (the workflow creates its tag). `.github/workflows/release.yml` builds every system,
-  signs, and publishes the release (a pre-release for `-alpha.N`, `-beta.N`, `-rc.N`) with the
+  signs, and publishes the release (a pre-release for `-beta.N` and `-rc.N`) with the
   notes, plus the releases site (the `gh-pages` branch, served by GitHub Pages at
   https://dlfarl2.github.io/DVR-Viewer/): apt and rpm repositories (`stable`:
   releases; `testing`: also test versions) and signed update information

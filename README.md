@@ -80,8 +80,12 @@ marked *Pre-release*, unless you want to try a test version:
 | Android 10 or newer | `DVR-Viewer-<version>-android.apk` |
 
 Version numbers: versions before 1.0 (0.1.0, 0.2.0, …) are early versions: they work, but
-things may still change. 1.0.0 will be the first finished version. A version like
-`0.2.0-beta.1` is a test version of what will become 0.2.0, and is marked *Pre-release*.
+things may still change. 1.0.0 will be the first finished version. After that, the first
+number goes up when an update changes something you rely on (for example, an older system
+is no longer supported), the second for new features, and the third for fixes. A version
+like `0.2.0-beta.1` (beta) or `0.2.0-rc.1` (release candidate) is a test version of what
+will become 0.2.0, and is marked *Pre-release*: you only get it if you choose to include
+test versions in **Settings → Updates**.
 
 ## Installing
 

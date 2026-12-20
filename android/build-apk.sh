@@ -9,14 +9,13 @@ BUILD=${1:-0}
 MODE=${2:-test}
 VERSION=${VERSION:-$(cat VERSION)-dev.$BUILD}
 
-# versionCode must grow with every release: 0.1.0-alpha.1 -> 10101, -beta.2 -> 10302,
+# versionCode must grow with every release: 0.1.0-beta.2 -> 10302,
 # -rc.1 -> 10501, 0.1.0 -> 10900. Test builds use their build number.
 if [ "$MODE" = release ]; then
   IFS=. read -r MA MI PA <<<"${VERSION%%-*}"
   PRE=${VERSION#*-}; [ "$PRE" = "$VERSION" ] && PRE=""
   case "$PRE" in
     "") STAGE=900 ;;
-    alpha.*) STAGE=$((100 + ${PRE#alpha.})) ;;
     beta.*) STAGE=$((300 + ${PRE#beta.})) ;;
     rc.*) STAGE=$((500 + ${PRE#rc.})) ;;
     *) echo "unknown pre-release $PRE"; exit 1 ;;
