@@ -87,6 +87,7 @@ I18N.messages['zh-Hant'] = {
   "play.mapTitle": "在地圖上顯示路線 (G)",
   "play.noGps": "這段錄影沒有記錄 GPS 位置",
   "play.noFix": "GPS 未定位",
+  "play.sats": { other: "使用中的衛星：{n} 顆" },
   "play.fs": "全螢幕（F，或按兩下影片）",
   "play.fsExit": "結束全螢幕（F 或 Esc）",
   "play.autoNext": "自動播放下一段錄影",

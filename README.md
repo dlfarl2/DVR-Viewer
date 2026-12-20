@@ -39,7 +39,7 @@ exported as ordinary video files.
   marked; previous/next recording, automatic continue to the next recording, full screen.
 - **Playback speed:** ½×, 1×, 2× or 4×.
 - **GPS map:** the route of the drive, with an arrow that follows playback and the speed
-  shown on the video. Click the route to jump to that moment. View the whole drive, the
+  (and the number of GPS satellites in use) shown on the video. Click the route to jump to that moment. View the whole drive, the
   recording playing, or close up. Street map, satellite, satellite with roads and names, or
   US aerial photos. On a computer the map can also open in its own window.
 - **DVR clock correction:** DVRs often record in UTC or have a clock that's a little off.
@@ -223,6 +223,14 @@ a measurement: very short jolts (a pothole, say) don't show.
 Where the GPS had no fix (often for the first few minutes after the vehicle starts) the DVR
 still writes a position, the last one it had, with a speed of 0. DVR Viewer leaves those
 out and shows **no GPS fix** instead of a speed; the speed curve has a gap there.
+
+Next to the speed, the satellite icon shows how many GPS satellites were in use. It's
+orange below 5, when the fix is easily lost, and 0 means no fix. The count comes from the
+DVR's location log (see [Routes without video](#routes-without-video)), which the DVR writes
+every few seconds to every 30 seconds, so it's the latest count logged, not a new reading
+each second. It appears once DVR Viewer has read that log after opening the card, and it's
+left out when nothing was logged in the 30 seconds before. The map in its own window shows
+it too.
 
 **Settings → Driving events** sets how sensitive each is: *Only the hardest*, *Normal*,
 *Any noticeable* or *Off*. The same setting applies to the progress bar and to Search.

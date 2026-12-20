@@ -87,6 +87,7 @@ I18N.messages['zh-Hans'] = {
   "play.mapTitle": "在地图上显示路线 (G)",
   "play.noGps": "此录像没有记录 GPS 位置",
   "play.noFix": "GPS 未定位",
+  "play.sats": { other: "使用中的卫星：{n} 颗" },
   "play.fs": "全屏（F，或双击视频）",
   "play.fsExit": "退出全屏（F 或 Esc）",
   "play.autoNext": "自动播放下一段录像",

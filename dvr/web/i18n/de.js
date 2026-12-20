@@ -87,6 +87,7 @@ I18N.messages.de = {
   "play.mapTitle": "Strecke auf einer Karte zeigen (G)",
   "play.noGps": "Für diese Aufnahme wurde keine GPS-Position aufgezeichnet",
   "play.noFix": "kein GPS-Empfang",
+  "play.sats": { one: "{n} Satellit empfangen", other: "{n} Satelliten empfangen" },
   "play.fs": "Vollbild (F oder Doppelklick auf das Video)",
   "play.fsExit": "Vollbild beenden (F oder Esc)",
   "play.autoNext": "Mit der nächsten Aufnahme fortfahren",

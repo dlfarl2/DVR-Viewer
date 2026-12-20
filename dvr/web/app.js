@@ -1225,7 +1225,8 @@ setInterval(() => {
   if (!s || !s.startDate) return;
   const at = s.base + s.video.currentTime;
   if (!seeking) { $('seek').value = Math.floor(at); $('curTime').textContent = fmtDur(at); }
-  $('clock').textContent = fmtClock(new Date(shownDate(state.current.start).getTime() + at * 1000)) + mapTick(at);
+  $('clockText').textContent = fmtClock(new Date(shownDate(state.current.start).getTime() + at * 1000)) + mapTick(at);
+  showSats($('clockSats'), satsAt(at));
   const cur = soundCamOf(s), track = cur === null ? null : s.audios[cur];
   $('muteBtn').hidden = !track;
   if (s.soundTrack && s.soundTrack !== track) s.soundTrack.stop();
@@ -2095,6 +2096,7 @@ function clearTrack() {
   if (mapState.abort) mapState.abort.abort();
   mapState.abort = new AbortController();
   mapState.track = null; mapState.forId = null; mapState.lastIdx = -1; mapState.noGpsFor = null;
+  mapState.sats = null; clearTimeout(mapState.satsTimer);
   clearRouteLayers();
   setTrackViz(null); // events.js
   mapState.driveSeq = (mapState.driveSeq || 0) + 1;
@@ -2109,12 +2111,45 @@ async function loadTrack(r) {
   let events = [];
   try { const j = await api(`/api/track?id=${r.id}&${sensQuery()}`, { signal: mapState.abort.signal }); pts = j.points || []; events = j.events || []; } catch (_) {}
   if (state.current !== r) return;
+  loadSats(r);
   setTrackViz(r, pts, events); // the speed curve and events on the progress bar (events.js)
   if (!pts.length) { $('mapBtn').title = t('play.noGps'); mapState.noGpsFor = r.id; mapWinChanged(); return; }
   mapState.track = pts; mapState.forId = r.id;
   $('mapBtn').disabled = false;
   if (localStorage.getItem('showMap') !== '0') showMap(true); // on unless turned off
   mapWinChanged(); // the map in its own window (popmap.js)
+}
+
+// ---------- satellites ----------
+// The satellites in use come from the recorder's tracking reports (logged every few seconds
+// while moving, every 30 s when still), not the video, so the count shown is the latest
+// report's. It needs the reports read (they're read in the background after opening a card).
+const SATS_LOW = 5; // fewer: shown in orange (a fix is easily lost)
+async function loadSats(r) {
+  clearTimeout(mapState.satsTimer);
+  let j = null;
+  try { j = await api(`/api/sats?id=${r.id}`, { signal: mapState.abort.signal }); } catch (_) { return; }
+  if (state.current !== r) return;
+  mapState.sats = { id: r.id, pts: j.sats || [] };
+  if (!j.done) mapState.satsTimer = setTimeout(() => { if (state.current === r) loadSats(r); }, 10000);
+}
+// The satellites in use at a moment of the recording playing: the latest report at most
+// 30 s before it, else null (not known).
+function satsAt(at) {
+  const s = mapState.sats;
+  if (!s || !state.current || s.id !== state.current.id) return null;
+  let best = null;
+  for (const p of s.pts) { if (p[0] > at) break; best = p; }
+  return best && at - best[0] <= 30 ? best[1] : null;
+}
+function showSats(el, n) {
+  if (el.dataset.n === String(n)) return;
+  el.dataset.n = String(n);
+  el.hidden = n === null;
+  if (n === null) return;
+  el.querySelector('b').textContent = I18N.number(n);
+  el.classList.toggle('low', n < SATS_LOW);
+  el.title = t('play.sats', { n });
 }
 
 // ---------- the map: the recording's route, the rest of its drive, and three views ----------

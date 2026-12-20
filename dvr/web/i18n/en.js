@@ -94,6 +94,7 @@ I18N.messages.en = {
   'play.mapTitle': 'Show the route on a map (G)',
   'play.noGps': 'No GPS position recorded for this recording',
   'play.noFix': 'no GPS fix',
+  'play.sats': { one: '{n} satellite in use', other: '{n} satellites in use' },
   'play.fs': 'Full screen (F, or double-click the video)',
   'play.fsExit': 'Exit full screen (F or Esc)',
   'play.autoNext': 'Continue to next recording',

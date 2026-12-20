@@ -87,6 +87,7 @@ I18N.messages.ja = {
   "play.mapTitle": "ルートを地図に表示 (G)",
   "play.noGps": "この録画には GPS 位置が記録されていません",
   "play.noFix": "GPS測位なし",
+  "play.sats": { other: "使用中の衛星：{n} 基" },
   "play.fs": "全画面表示（F、または映像をダブルクリック）",
   "play.fsExit": "全画面表示を終了（F または Esc）",
   "play.autoNext": "次の録画を続けて再生",

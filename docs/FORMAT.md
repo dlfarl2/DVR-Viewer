@@ -195,5 +195,11 @@ Extra items seen: 0x01 mileage, 0x14 video alarm flags, 0x15 video signal lost (
 bitmask), 0x16 video blocked (camera bitmask), 0x17 storage fault (bitmask), 0x25 vehicle
 signals, 0x2A IO status, 0x30 mobile signal, 0x31 satellites in use.
 
+*Observed*: every report without the located flag has 0 satellites in use, and every
+located one has 3 or more, so the count shows when a fix was lost; it climbs from about 5
+over the first minute or two after a fix. Reports come every few seconds to every 30 s, and
+each is stored several times (same time, same content). The video packets carry no
+satellite count; the viewer shows the latest report's next to the speed (`/api/sats`).
+
 The positions match the GPS in the recordings at the same moment. They outlast the video:
 on the card, about 420,000 reports covered 7.5 months while the recordings covered under 2.

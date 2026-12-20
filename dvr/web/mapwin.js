@@ -181,6 +181,10 @@ function showPos(p) {
   if (!st.scene || p.rec !== st.scene.rec) return;
   st.lastPos = p;
   $('now').textContent = p.text || '';
+  // Satellites in use (from the recorder's tracking reports), when known.
+  const sel = $('nowSats');
+  sel.hidden = !p.sats;
+  if (p.sats) { sel.querySelector('b').textContent = p.sats.text; sel.title = p.sats.title; sel.classList.toggle('low', !!p.sats.low); }
   if (!st.car) return;
   drawPlayed(p);
   st.car.setOpacity(p.noFix ? 0.4 : 1); // no GPS fix: the arrow stays where it was, faded

@@ -145,9 +145,10 @@ function mapWinPos(at, p, now) {
   p = p || trackAt(at);
   const tnow = performance.now();
   const when = hms(secOf(state.current.shown) + at);
+  const n = satsAt(at), sats = n === null ? null : { n, text: I18N.number(n), title: t('play.sats', { n }), low: n < SATS_LOW };
   const msg = JSON.stringify(p
-    ? { rec: state.current.id, o: +at.toFixed(1), lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), hdg: p.hdg, kmh: p.kmh, text: `${when} · ${fmtSpeed(p.kmh)}` }
-    : { rec: state.current.id, o: +at.toFixed(1), noFix: true, text: `${when} · ${t('play.noFix')}` });
+    ? { rec: state.current.id, o: +at.toFixed(1), lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), hdg: p.hdg, kmh: p.kmh, text: `${when} · ${fmtSpeed(p.kmh)}`, sats }
+    : { rec: state.current.id, o: +at.toFixed(1), noFix: true, text: `${when} · ${t('play.noFix')}`, sats });
   if (!now && (tnow - mapWin.sentAt < 240 || (msg === mapWin.lastPos && tnow - mapWin.sentAt < 1000))) return;
   mapWin.sentAt = tnow; mapWin.lastPos = msg;
   fetch('/api/mapsync/pos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: msg }).catch(() => {});

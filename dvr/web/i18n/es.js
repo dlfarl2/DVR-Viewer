@@ -87,6 +87,7 @@ I18N.messages.es = {
   "play.mapTitle": "Mostrar el recorrido en un mapa (G)",
   "play.noGps": "No se registró ninguna posición GPS en esta grabación",
   "play.noFix": "sin señal GPS",
+  "play.sats": { one: "{n} satélite en uso", other: "{n} satélites en uso" },
   "play.fs": "Pantalla completa (F, o doble clic en el vídeo)",
   "play.fsExit": "Salir de pantalla completa (F o Esc)",
   "play.autoNext": "Continuar con la siguiente grabación",

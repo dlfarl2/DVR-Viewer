@@ -87,6 +87,7 @@ I18N.messages['pt-BR'] = {
   "play.mapTitle": "Mostrar o trajeto em um mapa (G)",
   "play.noGps": "Nenhuma posição de GPS foi registrada nesta gravação",
   "play.noFix": "sem sinal de GPS",
+  "play.sats": { one: "{n} satélite em uso", other: "{n} satélites em uso" },
   "play.fs": "Tela cheia (F, ou clique duplo no vídeo)",
   "play.fsExit": "Sair da tela cheia (F ou Esc)",
   "play.autoNext": "Continuar na próxima gravação",

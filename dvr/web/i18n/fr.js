@@ -87,6 +87,7 @@ I18N.messages.fr = {
   "play.mapTitle": "Afficher le trajet sur une carte (G)",
   "play.noGps": "Aucune position GPS enregistrée pour cet enregistrement",
   "play.noFix": "pas de position GPS",
+  "play.sats": { one: "{n} satellite utilisé", other: "{n} satellites utilisés" },
   "play.fs": "Plein écran (F, ou double-clic sur la vidéo)",
   "play.fsExit": "Quitter le plein écran (F ou Échap)",
   "play.autoNext": "Passer à l'enregistrement suivant",

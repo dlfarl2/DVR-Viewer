@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -157,6 +158,42 @@ func (s *Server) reportRoutes() {
 			x.prefer(rs)
 		}
 		writeJSON(w, 200, map[string]any{"tracks": s.driveTracks(r.Context(), ids, r.URL.Query().Get("cached") == "1")})
+	})
+
+	// Satellites in use, from the tracking reports around a recording (the count shown
+	// with the speed): [seconds after the recording's start, satellites]. The reports are
+	// logged every few seconds while moving and every 30 s when still; done is false while
+	// they're still being read.
+	mux.HandleFunc("/api/sats", func(w http.ResponseWriter, r *http.Request) {
+		c, x := s.current(), s.reports()
+		if c == nil || x == nil {
+			errJSON(w, 409, "no card open")
+			return
+		}
+		id, _ := strconv.Atoi(r.URL.Query().Get("id"))
+		rec, ok := c.byID[id]
+		if !ok {
+			errJSON(w, 404, "no such recording")
+			return
+		}
+		st := x.status()
+		out := [][2]int64{}
+		if st.Done {
+			c.measure(rec)
+			start := rec.Start.Unix()
+			end := start + 3600
+			if !rec.endTime.IsZero() {
+				end = rec.endTime.Unix()
+			}
+			pts := x.points()
+			for i := sort.Search(len(pts), func(i int) bool { return pts[i].T >= start-60 }); i < len(pts) && pts[i].T <= end+60; i++ {
+				if n := len(out); n > 0 && out[n-1][0] == pts[i].T-start {
+					continue // the recorder stores each report several times
+				}
+				out = append(out, [2]int64{pts[i].T - start, int64(pts[i].Sats)})
+			}
+		}
+		writeJSON(w, 200, map[string]any{"done": st.Done, "sats": out})
 	})
 
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
