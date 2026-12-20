@@ -1,0 +1,39 @@
+# DVR Viewer: notes for Claude
+
+Plays the recordings on Teswell vehicle DVR SD cards (browser, Wails desktop app for
+Mac/Windows/Linux, Android via gomobile). Go module `github.com/dlfarl2/dvr-viewer`.
+How it's built and released: `docs/DEVELOPING.md`. The card's format: `docs/FORMAT.md`.
+The README is the user guide; keep it in step with the app.
+
+## Rules
+- **The card is read-only.** Never write to a card or a card image, not even to test.
+- **No card data in the repository:** no card images or pieces of them, no real GPS
+  positions, places, dates or times of drives, and nothing about the owner's vehicle or
+  installation (vehicle type, cameras fitted, mounting, card size). Tests use made-up
+  data: positions near 40.x, -105.x and neutral times like 2026-06-15 14:30:00. Test
+  images live outside the repository (`DVR_TEST_IMAGE`).
+- **When asked a question, answer it; don't change code** until asked. When the request
+  says "suggest" or "answer before making changes", wait for approval.
+- **Work on a branch.** Merge to `main` only when the owner approves: every push to `main`
+  that touches the app starts test builds for all four systems.
+- **Publish only when asked.** Pushing `release/next.md` to `main` publishes a release, so
+  don't create or change it otherwise. Version numbers follow "Version numbers" in
+  `docs/DEVELOPING.md` (no alpha versions); after a release, move `VERSION` to the next
+  minor version.
+- **Signing keys** are only on the owner's computer and in the `RELEASE_KEYS` secret.
+  Never read, print or ask for them, or for tokens.
+
+## Checks before committing
+- `go vet ./...` and `go test ./...` (with `DVR_TEST_IMAGE=<full test card>` for the
+  image tests, about 4 minutes)
+- `node dev/check-web.js` (the page scripts share one global scope: no name clashes)
+- `node dev/check-i18n.js` (all 9 languages have every message)
+- Desktop: `cd desktop && go vet -tags desktop,production,webkit2_41 ./...` (Linux needs
+  `libwebkit2gtk-4.1-dev`)
+
+## Conventions
+- **Text the user sees** goes through `t(key)` with an entry in all 9 files in
+  `dvr/web/i18n/`. Plurals use `Intl.PluralRules` forms. Match each file's quote style.
+- **The viewer** is plain scripts in `dvr/web/` (no build step, no modules); the map
+  window has its own page (`map.html`, `mapwin.js`).
+- **Release notes and the guide** are written for users: plain words, no internal names.
