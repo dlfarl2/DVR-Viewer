@@ -2042,6 +2042,22 @@ function ensureMap() {
   $('mapCredit').appendChild(m.attributionControl.getContainer());
   mapState.map = m;
   mapState.tiles = makeTiles(mapLayer()).addTo(m);
+  // When the map changes size (shown, moved to a tile, the corner or the side, the window
+  // resized), show the chosen view again at the new size, unless the user has moved the map.
+  // A fit made while the map had no size zooms all the way in, so this also catches up a
+  // drive shown before the map was laid out.
+  let lastSize = '', sizeTimer = null;
+  new ResizeObserver(() => {
+    const c = m.getContainer(), size = c.clientWidth + 'x' + c.clientHeight;
+    if (size === lastSize) return;
+    lastSize = size;
+    clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(() => {
+      if (mapState.map !== m) return;
+      m.invalidateSize();
+      if (mapState.fitPending || (!mapState.paused && mapView() !== 'close')) fitView();
+    }, 150);
+  }).observe(m.getContainer());
   buildSwitcher();
   m.on('baselayerchange', (e) => {
     const id = e.layer._dvrId;
@@ -2334,6 +2350,11 @@ const speedZoom = (kmh) => (kmh < 25 ? 17 : kmh < 55 ? 16 : kmh < 90 ? 15 : 14);
 function fitView() {
   const m = mapState.map, pts = mapState.track;
   if (!m || !mapState.route || !pts) return;
+  // A map with no size yet (hidden, or not laid out) can't be fitted: Leaflet would zoom all
+  // the way in. Fit it once it has a size (the map's ResizeObserver in ensureMap).
+  const c = m.getContainer();
+  if (c.clientWidth < 40 || c.clientHeight < 40) { mapState.fitPending = true; return; }
+  mapState.fitPending = false;
   const v = mapView(), d = driveOf(state.current);
   const box = d && mapState.box && mapState.box.drive === d.id ? mapState.box.bounds : null;
   mapState.fitDrive = v === 'drive' && mapState.whole && d ? d.id : null;
