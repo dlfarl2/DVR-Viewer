@@ -158,11 +158,12 @@ straight roads (sd 0.02 g), and reads negative in right turns. The offsets depen
 the recorder is mounted and the road's slope: take the median while driving as zero.
 
 *Checked again over a whole card* (about 36 hours of driving, 4-second windows against the
-GPS speed): byte 52 reads about 1.4 times the GPS's deceleration when slowing and about half
-the GPS's acceleration when speeding up. Where it shows braking of 0.35-0.45 g for 2
-seconds, the GPS speed usually falls at only 0.1-0.25 g (median 0.16 g). It is read once a
-second here, and at highway speed it varies by several steps from one packet to the next
-(vibration). So it shows when braking happens, but overstates how hard.
+DVR's speed, byte 34): byte 52 reads about 1.4 times the speed's deceleration when slowing
+and about half its acceleration when speeding up. Where it shows braking of 0.35-0.45 g for
+2 seconds, the speed usually falls at only 0.1-0.25 g (median 0.16 g). But the DVR's speed
+lags and smooths (see below), which flattens short, sharp braking, so this doesn't show
+which of the two is right; the G-sensor also varies by several steps from one packet to the
+next at highway speed (vibration). Both show when braking happens; how hard is uncertain.
 
 GPS without a fix (*observed*): the DVR keeps writing the last position, unchanged, with a
 speed of 0 (for minutes after starting, sometimes) and marks it valid; nothing in the header
