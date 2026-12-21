@@ -38,3 +38,23 @@ Description: Viewer for Teswell DVR SD cards
  Plays the recordings on a Teswell vehicle DVR's SD card by date and time, camera by
  camera or side by side, with sound, GPS map and clip export. Read-only.
 
+Package: dvr-viewer
+Architecture: amd64
+Version: 0.3.0
+Priority: optional
+Section: video
+Maintainer: DVR Viewer <https://github.com/dlfarl2/DVR-Viewer>
+Installed-Size: 13512
+Depends: libgtk-3-0 | libgtk-3-0t64, libwebkit2gtk-4.1-0, pkexec | policykit-1
+Recommends: ffmpeg
+Filename: pool/main/dvr-viewer_0.3.0_amd64.deb
+Size: 4632568
+MD5sum: 60adc328087b9e1ee97a12bd830b41fa
+SHA1: abc2aedb19588b15c93a123ebf96d63f948c7b90
+SHA256: 276305d0d9309b47097c8ae51f4c8fdc88f8fe21dbcb7309d00d35e192b8b197
+SHA512: 62110ce249f7546d6fd17893ebf79991c255ca01241ea7910cec45529ad172ad6c5216d8d93ce5ee3fc5ea0bc1edb8116628270f26cfb34b7520dd7f30001a5e
+Homepage: https://github.com/dlfarl2/DVR-Viewer
+Description: Viewer for Teswell DVR SD cards
+ Plays the recordings on a Teswell vehicle DVR's SD card by date and time, camera by
+ camera or side by side, with sound, GPS map and clip export. Read-only.
+
