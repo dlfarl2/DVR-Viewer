@@ -621,6 +621,8 @@ async function selectRecording(r, offset = 0) {
   state.current = r;
   playSeq++;
   setWatching(true); // on a phone: the Watch screen
+  // In a narrow window elsewhere the list is below the player: bring the player into view.
+  if (!isPhoneApp() && window.matchMedia('(max-width: 760px), (max-height: 500px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' });
   calendarPlaying(r); // its day in the calendar
   markPlaying(r, true);
   const vis = visibleCameras(r);
