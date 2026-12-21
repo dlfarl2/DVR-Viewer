@@ -2,7 +2,6 @@ package dvr
 
 import (
 	"math"
-	"os"
 	"testing"
 )
 
@@ -22,14 +21,7 @@ func TestParseGPS(t *testing.T) {
 }
 
 func TestTrack(t *testing.T) {
-	img := os.Getenv("DVR_TEST_IMAGE")
-	if img == "" {
-		t.Skip("DVR_TEST_IMAGE not set")
-	}
-	c, err := OpenCard(img)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, _ := openTestCard(t)
 	for _, r := range c.Recordings {
 		if info, _ := c.Info(r.ID); !info.Available {
 			continue

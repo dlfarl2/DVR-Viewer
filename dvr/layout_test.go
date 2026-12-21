@@ -81,17 +81,10 @@ func TestPlanVideo(t *testing.T) {
 
 // Renders each layout and keeps a frame of each for a look (DVR_TEST_OUT).
 func TestLayoutsRender(t *testing.T) {
-	img := os.Getenv("DVR_TEST_IMAGE")
-	if img == "" {
-		t.Skip("DVR_TEST_IMAGE not set")
-	}
 	if _, err := exec.LookPath("ffprobe"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}
-	c, err := OpenCard(img)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, ids := openTestCard(t)
 	out := os.Getenv("DVR_TEST_OUT")
 	m := newJobManager(t.TempDir(), true)
 	cases := []struct {
@@ -112,7 +105,7 @@ func TestLayoutsRender(t *testing.T) {
 	}
 	for _, tc := range cases {
 		p := tc.p
-		p.From, p.To, p.Audio, p.Quality = recAt(t, c, 1434, 16, 0), recAt(t, c, 1434, 22, 0), true, "small"
+		p.From, p.To, p.Audio, p.Quality = recAt(t, c, ids.C, 16, 0), recAt(t, c, ids.C, 22, 0), true, "small"
 		j, err := m.start(c, p)
 		if err != nil {
 			t.Fatal(err)

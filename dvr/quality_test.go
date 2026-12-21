@@ -1,7 +1,6 @@
 package dvr
 
 import (
-	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -11,17 +10,10 @@ import (
 // Re-encoded exports: the combined video's size options, and single cameras re-encoded to
 // save space, checked with ffprobe.
 func TestQualityAndSize(t *testing.T) {
-	img := os.Getenv("DVR_TEST_IMAGE")
-	if img == "" {
-		t.Skip("DVR_TEST_IMAGE not set")
-	}
 	if _, err := exec.LookPath("ffprobe"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}
-	c, err := OpenCard(img)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, ids := openTestCard(t)
 	m := newJobManager(t.TempDir(), true)
 	run := func(p exportParams) *exportJob {
 		j, err := m.start(c, p)
@@ -49,7 +41,7 @@ func TestQualityAndSize(t *testing.T) {
 			"-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path).Output()
 		return dims, strings.TrimSpace(string(fr))
 	}
-	from, to := recAt(t, c, 1434, 16, 0), recAt(t, c, 1434, 26, 0)
+	from, to := recAt(t, c, ids.C, 16, 0), recAt(t, c, ids.C, 26, 0)
 
 	// Combined, 3 cameras: full detail = 3840×2160; 720p = 1280×720.
 	for size, want := range map[string]string{"full": "3840,2160", "720": "1280,720", "": "1920,1080"} {
@@ -87,20 +79,13 @@ func TestQualityAndSize(t *testing.T) {
 
 // One camera with the map in the corner or beside keeps a normal 1920×1080 picture.
 func TestMapCorner(t *testing.T) {
-	img := os.Getenv("DVR_TEST_IMAGE")
-	if img == "" {
-		t.Skip("DVR_TEST_IMAGE not set")
-	}
 	if _, err := exec.LookPath("ffprobe"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}
-	c, err := OpenCard(img)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, ids := openTestCard(t)
 	m := newJobManager(t.TempDir(), true)
 	for pos, want := range map[string]string{"": "1920,1080", "corner": "1920,1080", "beside": "1920,1080"} {
-		j, err := m.start(c, exportParams{From: recAt(t, c, 1434, 16, 0), To: recAt(t, c, 1434, 24, 0), Cameras: []int{0},
+		j, err := m.start(c, exportParams{From: recAt(t, c, ids.C, 16, 0), To: recAt(t, c, ids.C, 24, 0), Cameras: []int{0},
 			Audio: true, Combine: true, Overlay: true, MapInVideo: true, MapPos: pos, Quality: "small"})
 		if err != nil {
 			t.Fatal(err)

@@ -10,25 +10,22 @@ import (
 	"testing"
 )
 
-func indexed(t *testing.T) (*Card, *placeIndex) {
-	c, err := OpenCard(testImage(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+func indexed(t *testing.T) (*Card, *placeIndex, testIDs) {
+	c, ids := openTestCard(t)
 	t.Cleanup(func() { c.Close() })
 	var act cardActivity
 	x := newPlaceIndex(c, "", &act)
 	x.start()
 	waitIndexed(t, x)
-	return c, x
+	return c, x, ids
 }
 
 // Driving along a road, and crossing one, both count.
 func TestRoadSearch(t *testing.T) {
-	c, x := indexed(t)
-	pts, _ := c.Track(1433)
+	c, x, ids := indexed(t)
+	pts, _ := c.Track(ids.B)
 	if len(pts) < 100 {
-		t.Skip("test card lacks recording 1433")
+		t.Skip("test card lacks the recording")
 	}
 	// A "road" along the second half of the route, about 20 m to one side of it.
 	var line [][2]float64
@@ -40,7 +37,7 @@ func TestRoadSearch(t *testing.T) {
 	res := x.search(searchRequest{Places: []searchPlace{{Area: "r"}}, Radius: 91}, shapes)
 	var along *visit
 	for i, v := range res.Visits {
-		if v.Rec == 1433 {
+		if v.Rec == ids.B {
 			along = &res.Visits[i]
 		}
 	}
@@ -57,7 +54,7 @@ func TestRoadSearch(t *testing.T) {
 	res = x.search(searchRequest{Places: []searchPlace{{Area: "c"}}, Radius: 2}, func(string) any { return cross })
 	found := false
 	for _, v := range res.Visits {
-		found = found || v.Rec == 1433
+		found = found || v.Rec == ids.B
 	}
 	if !found {
 		t.Fatalf("crossing not found: %+v", res.Visits)

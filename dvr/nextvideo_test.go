@@ -4,18 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
-	"os"
 	"testing"
 )
 
 // Prev/next skip recordings the DVR has recorded over.
 func TestNextVideo(t *testing.T) {
-	img := os.Getenv("DVR_TEST_IMAGE")
-	if img == "" {
-		t.Skip("DVR_TEST_IMAGE not set")
-	}
+	d, name, ids := testDisk(t)
 	s := NewServer(Options{Version: "dev"})
-	if err := s.OpenPath(img); err != nil {
+	if err := s.OpenReader(d, name); err != nil {
 		t.Fatal(err)
 	}
 	defer s.Shutdown()
@@ -40,7 +36,7 @@ func TestNextVideo(t *testing.T) {
 		}
 		return -1
 	}
-	for _, id := range []int{1430, 1434, 700, c.Recordings[0].ID, c.Recordings[len(c.Recordings)-1].ID} {
+	for _, id := range []int{ids.Gap, ids.C, ids.Extra, c.Recordings[0].ID, c.Recordings[len(c.Recordings)-1].ID} {
 		for _, dir := range []int{1, -1} {
 			got := next(id, dir)
 			if got != want(id, dir) {
@@ -53,7 +49,7 @@ func TestNextVideo(t *testing.T) {
 			}
 		}
 	}
-	if next(1430, -1) == 1429 {
-		t.Error("didn't skip the empty recordings before 1430")
+	if next(ids.Gap, -1) == ids.Gap-1 {
+		t.Error("didn't skip the empty recordings before the first with video")
 	}
 }

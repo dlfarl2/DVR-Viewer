@@ -11,14 +11,7 @@ import (
 // Run with DVR_TEST_IMAGE=/path/to/image-or-folder go test -run TestExport -v
 // Writes the exported clips to DVR_TEST_OUT (default: a temp dir).
 func TestExport(t *testing.T) {
-	img := os.Getenv("DVR_TEST_IMAGE")
-	if img == "" {
-		t.Skip("DVR_TEST_IMAGE not set")
-	}
-	c, err := OpenCard(img)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, ids := openTestCard(t)
 	defer c.Close()
 	out := os.Getenv("DVR_TEST_OUT")
 	if out == "" {
@@ -29,9 +22,9 @@ func TestExport(t *testing.T) {
 		from, to string
 		camera   int
 	}{
-		{"single", recAt(t, c, 1434, 16, 0), recAt(t, c, 1434, 76, 0), 0},
-		{"across", recAt(t, c, 1432, 234, 0), recAt(t, c, 1434, 46, 0), 1},
-		{"whole", recAt(t, c, 1432, 0, 0), recAt(t, c, 1432, 289, 0), 2},
+		{"single", recAt(t, c, ids.C, 16, 0), recAt(t, c, ids.C, 76, 0), 0},
+		{"across", recAt(t, c, ids.A, 234, 0), recAt(t, c, ids.C, 46, 0), 1},
+		{"whole", recAt(t, c, ids.A, 0, 0), recAt(t, c, ids.A, 289, 0), 2},
 	}
 	for _, tc := range cases {
 		from, _ := time.Parse("2006-01-02 15:04:05", tc.from)
@@ -51,23 +44,16 @@ func TestExport(t *testing.T) {
 
 // Joins three separate time ranges from different days into one file per camera.
 func TestExportJoined(t *testing.T) {
-	img := os.Getenv("DVR_TEST_IMAGE")
-	if img == "" {
-		t.Skip("DVR_TEST_IMAGE not set")
-	}
-	c, err := OpenCard(img)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, ids := openTestCard(t)
 	out := os.Getenv("DVR_TEST_OUT")
 	if out == "" {
 		out = t.TempDir()
 	}
 	p := func(s string) time.Time { v, _ := time.Parse(timeLayout, s); return v }
 	segs := []timeRange{
-		{p(recAt(t, c, 751, 9, 0)), p(recAt(t, c, 751, 29, 0))},
-		{p(recAt(t, c, 1432, 114, 0)), p(recAt(t, c, 1432, 144, 0))},
-		{p(recAt(t, c, 1434, 276, 0)), p(recAt(t, c, 1435, 36, 0))}, // spans two recordings
+		{p(recAt(t, c, ids.Other, 9, 0)), p(recAt(t, c, ids.Other, 29, 0))},
+		{p(recAt(t, c, ids.A, 114, 0)), p(recAt(t, c, ids.A, 144, 0))},
+		{p(recAt(t, c, ids.C, 276, 0)), p(recAt(t, c, ids.D, 36, 0))}, // spans two recordings
 	}
 	f, err := os.Create(out + "/joined.mov")
 	if err != nil {

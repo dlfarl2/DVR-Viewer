@@ -10,8 +10,9 @@ The README is the user guide; keep it in step with the app.
 - **No card data in the repository:** no card images or pieces of them, no real GPS
   positions, places, dates or times of drives, and nothing about the owner's vehicle or
   installation (vehicle type, cameras fitted, mounting, card size). Tests use made-up
-  data: positions near 40.x, -105.x and neutral times like 2026-06-15 14:30:00. Test
-  images live outside the repository (`DVR_TEST_IMAGE`).
+  data: positions near 40.x, -105.x and neutral times like 2026-06-15 14:30:00. Real
+  test images live outside the repository (`DVR_TEST_IMAGE`); tests use the made-up card
+  (`dvr/synthcard_test.go`) when it isn't set.
 - **When asked a question, answer it; don't change code** until asked. When the request
   says "suggest" or "answer before making changes", wait for approval.
 - **Show before building:** for new things on screen, offer a mockup (a screenshot of the
@@ -35,8 +36,10 @@ The README is the user guide; keep it in step with the app.
   Never read, print or ask for them, or for tokens.
 
 ## Checks before committing
-- `go vet ./...` and `go test ./...` (with `DVR_TEST_IMAGE=<full test card>` for the
-  image tests, about 4 minutes)
+- `go vet ./...` and `go test ./...` (about 3 minutes: the tests that need a whole card
+  run on the made-up one in `dvr/synthcard_test.go`; also run them once with
+  `DVR_TEST_IMAGE=<full test card>` after changes to reading, streaming or exporting,
+  about 4 minutes)
 - `node dev/check-web.js` (the page scripts share one global scope: no name clashes)
 - `node dev/check-i18n.js` (all 9 languages have every message). New text needs all 9
   languages; if it reports a character missing from the bundled font, run

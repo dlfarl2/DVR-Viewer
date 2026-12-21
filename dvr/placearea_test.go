@@ -38,15 +38,16 @@ func TestAreaContains(t *testing.T) {
 // Searching an area finds driving anywhere inside it, not just near its centre.
 func TestAreaSearch(t *testing.T) {
 	s := NewServer(Options{Version: "dev", DataDir: t.TempDir()})
-	if err := s.OpenPath(testImage(t)); err != nil {
+	d, name, ids := testDisk(t)
+	if err := s.OpenReader(d, name); err != nil {
 		t.Fatal(err)
 	}
 	defer s.Shutdown()
-	pts, _ := s.card.Track(1433)
+	pts, _ := s.card.Track(ids.B)
 	if len(pts) < 100 {
-		t.Skip("test card lacks recording 1433")
+		t.Skip("test card lacks the recording")
 	}
-	// A "town" around the second half of 1433's route, its centre far from most of it.
+	// A "town" around the second half of ids.B's route, its centre far from most of it.
 	p1, p2 := pts[len(pts)/2], pts[len(pts)-1]
 	sLat, nLat, wLon, eLon := 90.0, -90.0, 180.0, -180.0
 	for _, p := range pts[len(pts)/2:] {
@@ -73,15 +74,15 @@ func TestAreaSearch(t *testing.T) {
 	json.Unmarshal(w.Body.Bytes(), &res)
 	var in *visit
 	for i, v := range res.Visits {
-		if v.Rec == 1433 {
+		if v.Rec == ids.B {
 			in = &res.Visits[i]
 		}
 	}
 	if in == nil {
 		t.Fatalf("no visit inside the area: %s", w.Body)
 	}
-	// It enters about half-way through 1433 and stays inside to the end of the recording
-	// (merged with 1434 if the route stays inside), much longer than a 30 m circle allows.
+	// It enters about half-way through ids.B and stays inside to the end of the recording
+	// (merged with ids.C if the route stays inside), much longer than a 30 m circle allows.
 	if in.At < p1.Offset-10 || in.At > p1.Offset+10 || in.Duration < int(p2.Offset-p1.Offset)-10 {
 		t.Fatalf("area visit %+v (expected from %.0f s for %.0f s)", *in, p1.Offset, p2.Offset-p1.Offset)
 	}

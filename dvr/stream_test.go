@@ -1,7 +1,6 @@
 package dvr
 
 import (
-	"os"
 	"testing"
 	"time"
 )
@@ -9,21 +8,14 @@ import (
 // Streams three cameras in one pass and checks each starts with a time marker and gets
 // video, and that audio arrives once.
 func TestStreamMulti(t *testing.T) {
-	img := os.Getenv("DVR_TEST_IMAGE")
-	if img == "" {
-		t.Skip("DVR_TEST_IMAGE not set")
-	}
-	c, err := OpenCard(img)
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := 1434            // on the full test card: three cameras, recordings right before and after
-	recAt(t, c, id, 0, 0) // skips if it isn't on this image
+	c, ids := openTestCard(t)
+	id := ids.C           // four cameras, a recording right before and after
+	recAt(t, c, id, 0, 0) // skips if it isn't on this card
 	start := map[int]string{}
 	vbytes := map[int]int{}
 	abytes := 0
 	stop := errStop{}
-	err = c.Stream(id, []int{0, 1, 2}, 60, 1, func(time.Time, int) error { return nil },
+	err := c.Stream(id, []int{0, 1, 2}, 60, 1, func(time.Time, int) error { return nil },
 		func(kind byte, cam int, b []byte) error {
 			switch kind {
 			case 'S':

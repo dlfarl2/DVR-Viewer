@@ -3,6 +3,7 @@ package dvr
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,18 +16,10 @@ import (
 	"time"
 )
 
-func testImage(t *testing.T) string {
-	img := os.Getenv("DVR_TEST_IMAGE")
-	if img == "" {
-		t.Skip("DVR_TEST_IMAGE not set")
-	}
-	return img
-}
-
-// slowReader makes an image file behave like an SD card in a USB reader (each read
-// takes a while), and notices reads after it's closed.
+// slowReader makes the test card behave like an SD card in a USB reader (each read takes a
+// while), and notices reads after it's closed.
 type slowReader struct {
-	f        *os.File
+	f        DiskReader
 	delay    time.Duration
 	closed   atomic.Bool
 	afterUse atomic.Int32
@@ -44,12 +37,9 @@ func (r *slowReader) ReadAt(b []byte, off int64) (int, error) {
 }
 func (r *slowReader) Close() error { r.closed.Store(true); return r.f.Close() }
 
-func openSlow(t *testing.T, delay time.Duration) *slowReader {
-	f, err := os.Open(testImage(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &slowReader{f: f, delay: delay}
+func openSlow(t *testing.T, delay time.Duration) (*slowReader, testIDs) {
+	d, _, ids := testDisk(t)
+	return &slowReader{f: d, delay: delay}, ids
 }
 
 func waitIndexed(t *testing.T, x *placeIndex) indexStatus {
@@ -66,10 +56,7 @@ func waitIndexed(t *testing.T, x *placeIndex) indexStatus {
 }
 
 func TestPlaceIndexSaveAndReload(t *testing.T) {
-	c, err := OpenCard(testImage(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, _ := openTestCard(t)
 	defer c.Close()
 	dir := t.TempDir()
 	var act cardActivity
@@ -79,7 +66,12 @@ func TestPlaceIndexSaveAndReload(t *testing.T) {
 	if st.Done != st.Total || st.Percent != 100 || st.Points < 300 {
 		t.Fatalf("status %+v", st)
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "*.json.gz"))
+	// The index is written to disk just after it's complete: wait for that.
+	var files []string
+	for i := 0; i < 50 && len(files) == 0; i++ {
+		files, _ = filepath.Glob(filepath.Join(dir, "*.json.gz"))
+		time.Sleep(100 * time.Millisecond)
+	}
 	if len(files) != 1 {
 		t.Fatalf("saved files %v", files)
 	}
@@ -118,32 +110,29 @@ func TestPlaceIndexSaveAndReload(t *testing.T) {
 }
 
 func TestPlaceSearch(t *testing.T) {
-	c, err := OpenCard(testImage(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, ids := openTestCard(t)
 	defer c.Close()
 	var act cardActivity
 	x := newPlaceIndex(c, "", &act)
 	x.start()
 	waitIndexed(t, x)
 
-	// A spot in the middle of recording 1433.
+	// A spot in the middle of recording ids.B.
 	var rec *Recording
 	for _, r := range c.Recordings {
-		if r.ID == 1433 {
+		if r.ID == ids.B {
 			rec = r
 		}
 	}
-	pts, _ := c.Track(1433)
+	pts, _ := c.Track(ids.B)
 	if rec == nil || len(pts) < 100 {
-		t.Skip("test card lacks recording 1433")
+		t.Skip("test card lacks the recording")
 	}
 	mid := pts[len(pts)/2]
 	res := x.search(searchRequest{Places: []searchPlace{{Lat: mid.Lat, Lon: mid.Lon}}, Radius: 100}, nil)
 	found := false
 	for _, v := range res.Visits {
-		if v.Rec == 1433 && v.At <= mid.Offset+5 && v.At+float64(v.Duration) >= mid.Offset-5 {
+		if v.Rec == ids.B && v.At <= mid.Offset+5 && v.At+float64(v.Duration) >= mid.Offset-5 {
 			found = true
 			if v.Offset != max(0, v.At-10) || v.Lat == 0 || len(v.Path) == 0 {
 				t.Errorf("visit %+v", v)
@@ -154,11 +143,11 @@ func TestPlaceSearch(t *testing.T) {
 		t.Fatalf("no visit at %+v: %+v", mid, res)
 	}
 
-	// The end of 1433 and the start of 1434 are one visit, starting in 1433.
+	// The end of ids.B and the start of ids.C are one visit, starting in ids.B.
 	last := pts[len(pts)-1]
 	res = x.search(searchRequest{Places: []searchPlace{{Lat: last.Lat, Lon: last.Lon}}, Radius: 150}, nil)
 	for _, v := range res.Visits {
-		if v.Rec == 1434 && v.At < 20 {
+		if v.Rec == ids.C && v.At < 20 {
 			t.Errorf("visit split at the recording change: %+v", v)
 		}
 	}
@@ -223,7 +212,7 @@ func TestSegDist(t *testing.T) {
 // slower than without it (by more than 100 ms), and closing the card stops it cleanly.
 func TestIndexDoesNotBlock(t *testing.T) {
 	start := func(withIndex bool) time.Duration {
-		r := openSlow(t, 2*time.Millisecond)
+		r, ids := openSlow(t, 2*time.Millisecond)
 		s := NewServer(Options{Version: "dev", DataDir: t.TempDir()})
 		if err := s.OpenReader(r, "slow"); err != nil {
 			t.Fatal(err)
@@ -240,7 +229,7 @@ func TestIndexDoesNotBlock(t *testing.T) {
 		var worst time.Duration
 		for i := 0; i < 3; i++ {
 			ctx, cancel := context.WithCancel(context.Background())
-			req := httptest.NewRequest("GET", "/api/stream?id=1433&cameras=0,1,2,3&t="+[]string{"30", "120", "200"}[i], nil).WithContext(ctx)
+			req := httptest.NewRequest("GET", fmt.Sprintf("/api/stream?id=%d&cameras=0,1,2,3&t=", ids.B)+[]string{"30", "120", "200"}[i], nil).WithContext(ctx)
 			w := &firstWrite{ResponseRecorder: httptest.NewRecorder(), started: time.Now(), got: make(chan time.Duration, 1)}
 			go h.ServeHTTP(w, req)
 			select {
@@ -323,9 +312,9 @@ func TestNominatim(t *testing.T) {
 }
 
 func TestPlaceRoutes(t *testing.T) {
-	img := testImage(t)
+	d, name, _ := testDisk(t)
 	s := NewServer(Options{Version: "dev", DataDir: t.TempDir()})
-	if err := s.OpenPath(img); err != nil {
+	if err := s.OpenReader(d, name); err != nil {
 		t.Fatal(err)
 	}
 	defer s.Shutdown()
@@ -392,7 +381,7 @@ func (g *fakeGeo) search(_ context.Context, q, lang string, box *[4]float64) ([]
 
 // "Only where it stopped" with no place: stops of a minute or more.
 func TestStopsSearch(t *testing.T) {
-	_, x := indexed(t)
+	_, x, _ := indexed(t)
 	res := x.search(searchRequest{Stopped: true}, nil)
 	for _, v := range res.Visits {
 		if v.Duration < 60 || v.MinKmh > stoppedKmh || v.Place != -1 || !v.Stopped {

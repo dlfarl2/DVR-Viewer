@@ -30,12 +30,27 @@ Needs Go 1.24 or newer (no Xcode or other tools).
 ./build.sh                 # all platforms -> dist/DVR-Viewer-<version>.zip
 go run . /path/to/image    # run locally against an image file or folder
 
-# Export tests against a card image or partial image folder:
+go test ./...             # the tests that need a whole card run on a made-up one
+# The same tests on a real card image or partial image folder, if you have one:
 DVR_TEST_IMAGE=/path/to/image DVR_TEST_OUT=/tmp/out go test -run TestExport -v ./dvr/
 ```
 
-The export test's time ranges match the developer's sample card; adjust them in
-`dvr/export_test.go` for other cards.
+**The made-up test card** (`dvr/synthcard_test.go`) is what the export, layout, quality,
+stream, place index, DVR log and reports tests run on when `DVR_TEST_IMAGE` isn't set, so
+they run for everyone and in the builds on GitHub. It has ten recordings over three days
+(two recorded over, one of them 6 seconds long as when the power goes off), four cameras
+(camera 1 with sound, camera 2 at 720p), straight made-up roads near 40.x, -105.x with a
+hard braking and a stop where one recording ends and the next starts, a DVR log and
+tracking reports (plus one drive that has only reports). It is laid out like a real card
+(`docs/FORMAT.md`) but each 64 KiB packet is made only when read, so it takes no memory
+or disk. The pictures are two short test-pattern clips in `dvr/testdata`, made by
+`dev/make-test-clips.sh` (ffmpeg); the tests that re-encode with ffmpeg skip without it.
+
+The tests name recordings by role (`testIDs` in the same file: A, B and C follow one
+another, D is short, Other is on an earlier day), not by number, so they mean the same on
+either card. To run them on a real card, `realIDs` holds the recording numbers on the
+owner's full test card; another card needs its own numbers there (and its recordings need
+to fit what the tests ask for, such as 4:48-long recordings and three or more cameras).
 
 Before committing, also run the page checks (Node.js):
 

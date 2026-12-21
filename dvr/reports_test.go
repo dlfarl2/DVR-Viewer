@@ -194,10 +194,7 @@ func TestPrintable(t *testing.T) {
 // On a real card image: the log reads, newest first, with known messages, and the
 // reports split into drives.
 func TestCardLogAndReports(t *testing.T) {
-	c, err := OpenCard(testImage(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, _ := openTestCard(t)
 	defer c.Close()
 	log := c.DVRLog()
 	if len(log) == 0 {
@@ -232,10 +229,7 @@ func TestCardLogAndReports(t *testing.T) {
 // The reports are saved after a full read; the next opening reads only what's new (here:
 // nothing) and gives the same reports. A card whose sector no longer matches reads all.
 func TestReportCache(t *testing.T) {
-	c, err := OpenCard(testImage(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, _ := openTestCard(t)
 	defer c.Close()
 	if _, _, ok := c.reportArea(); !ok {
 		t.Skip("no reports on this image")
@@ -265,10 +259,7 @@ func TestReportCache(t *testing.T) {
 
 // A track read for playing gives the index exactly what the indexer would have read.
 func TestAddTrackMatchesIndexer(t *testing.T) {
-	c, err := OpenCard(testImage(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, _ := openTestCard(t)
 	defer c.Close()
 	var r *Recording
 	for _, x := range c.Recordings {

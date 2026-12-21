@@ -11,34 +11,27 @@ import (
 // Runs a combined export (3 cameras + map + label) through the job manager.
 // Map tiles may be unreachable in test environments; the map is then drawn without them.
 func TestCombined(t *testing.T) {
-	img := os.Getenv("DVR_TEST_IMAGE")
-	if img == "" {
-		t.Skip("DVR_TEST_IMAGE not set")
-	}
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}
-	c, err := OpenCard(img)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, ids := openTestCard(t)
 	out := os.Getenv("DVR_TEST_OUT")
 	if out == "" {
 		out = t.TempDir()
 	}
 	m := newJobManager(out, true)
 	cases := []exportParams{
-		{From: recAt(t, c, 1434, 16, 0), To: recAt(t, c, 1434, 36, 0), Cameras: []int{0, 1, 2}, Audio: true,
+		{From: recAt(t, c, ids.C, 16, 0), To: recAt(t, c, ids.C, 36, 0), Cameras: []int{0, 1, 2}, Audio: true,
 			Combine: true, Overlay: true, MapInVideo: true, LabelOffset: -7 * 3600, Mph: true,
-			NameFrom: recAt(t, c, 1434, 16, -7*3600), NameTo: recAt(t, c, 1434, 36, -7*3600)},
-		{From: recAt(t, c, 1432, 274, 0), To: recAt(t, c, 1433, 14, 0), Cameras: []int{1}, Audio: true,
+			NameFrom: recAt(t, c, ids.C, 16, -7*3600), NameTo: recAt(t, c, ids.C, 36, -7*3600)},
+		{From: recAt(t, c, ids.A, 274, 0), To: recAt(t, c, ids.B, 14, 0), Cameras: []int{1}, Audio: true,
 			Combine: true, Overlay: true},
 		// Joined: three clips (different days and clock offsets), grid + map + label + chapters.
 		{Cameras: []int{0, 1, 2}, Audio: true, Combine: true, Overlay: true, MapInVideo: true, Mph: true, Chapters: true,
 			Segments: []segmentParam{
-				{From: recAt(t, c, 1432, 114, 0), To: recAt(t, c, 1432, 134, 0), Label: recAt(t, c, 1432, 114, -7*3600), LabelOffset: -7 * 3600},
-				{From: recAt(t, c, 751, 9, 0), To: recAt(t, c, 751, 29, 0), Label: recAt(t, c, 751, 9, -6*3600), LabelOffset: -6 * 3600},
-				{From: recAt(t, c, 1434, 6, 0), To: recAt(t, c, 1434, 21, 0), Label: recAt(t, c, 1434, 6, -7*3600), LabelOffset: -7 * 3600},
+				{From: recAt(t, c, ids.A, 114, 0), To: recAt(t, c, ids.A, 134, 0), Label: recAt(t, c, ids.A, 114, -7*3600), LabelOffset: -7 * 3600},
+				{From: recAt(t, c, ids.Other, 9, 0), To: recAt(t, c, ids.Other, 29, 0), Label: recAt(t, c, ids.Other, 9, -6*3600), LabelOffset: -6 * 3600},
+				{From: recAt(t, c, ids.C, 6, 0), To: recAt(t, c, ids.C, 21, 0), Label: recAt(t, c, ids.C, 6, -7*3600), LabelOffset: -7 * 3600},
 			}},
 	}
 	for _, p := range cases {
