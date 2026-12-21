@@ -322,7 +322,14 @@ function makeDrive(d, withRecs) {
   head.querySelector('.drivesel').title = t('list.selectDrive');
   head.querySelector('.drive-t').textContent = driveRange(d);
   head.querySelector('.drive-d').textContent = fmtLong(driveSecs(d));
-  head.querySelector('.drive-s').textContent = t('list.recsN', { n: d.recs.length });
+  const ds = head.querySelector('.drive-s');
+  ds.textContent = t('list.recsN', { n: d.recs.length });
+  const nLocked = d.recs.filter((r) => r.locked).length;
+  if (nLocked) {
+    const l = document.createElement('span'); l.className = 'drive-locked'; l.title = t('list.lockedTitle');
+    l.innerHTML = LOCK_ICON; l.append(t('list.lockedN', { n: nLocked }));
+    ds.append(' · ', l);
+  }
   const x = head.querySelector('.drive-x');
   x.setAttribute('aria-label', t('list.showRecs'));
   if (!withRecs) x.remove();
@@ -380,14 +387,21 @@ function setDriveOpen(el, open) {
   const x = el.querySelector('.drive-x'); if (x) x.setAttribute('aria-expanded', String(open));
   if (open) loadDurations(state.drives.get(Number(el.dataset.drive)).recs);
 }
+const LOCK_ICON = '<svg class="lock-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="2" fill="none"/></svg>';
 function makeRow(r) {
   const row = document.createElement('div'); row.className = 'rec'; row.dataset.id = r.id;
   const info = state.info[r.id];
   const dur = info ? (info.available ? fmtDurShort(info.duration) : t('list.noData')) : '';
   row.innerHTML = `<span class="t"><input type="checkbox" class="selbox" tabindex="-1"><span>${fmtTimeOfDay(r.shown)}</span></span><span class="dur" data-dur="${r.id}">${dur}</span>`;
+  let badge = null;
   if (r.kind === 2) { // an alarm recording (G-sensor, speed limit or motion)
-    const b = document.createElement('span'); b.className = 'rec-badge'; b.textContent = t('list.alarm'); b.title = t('list.alarmTitle');
-    row.querySelector('.t').append(b);
+    badge = document.createElement('span'); badge.className = 'rec-badge'; badge.textContent = t('list.alarm'); badge.title = t('list.alarmTitle');
+    row.querySelector('.t').append(badge);
+  }
+  if (r.locked) { // kept by the DVR from being recorded over: in the Alarm badge when there is one
+    const l = document.createElement('span'); l.className = 'rec-lock'; l.innerHTML = LOCK_ICON;
+    l.title = t('list.lockedTitle'); l.setAttribute('role', 'img'); l.setAttribute('aria-label', t('list.locked'));
+    (badge || row.querySelector('.t')).append(l);
   }
   if (info && !info.available) row.classList.add('nodata');
   if (state.current === r) row.classList.add('active');

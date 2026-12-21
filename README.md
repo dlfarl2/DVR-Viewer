@@ -62,9 +62,7 @@ exported as ordinary video files.
 DVR Viewer reads cards written by Teswell MDVRs that store video in Teswell's own format.
 On a computer, such a card shows a small FAT32 partition (often called "NO NAME") and the
 rest of the card appears empty or unallocated. The recordings are stored in that area.
-Cards with up to 4 cameras (H.264 video), sound and GPS are supported. Recordings the DVR
-has locked so they aren't recorded over (for example an alarm's video, if the DVR is set to
-lock it) are listed with the others.
+Cards with up to 4 cameras (H.264 video), sound and GPS are supported.
 
 If your card isn't recognized, please [report it](#reporting-a-problem).
 
@@ -188,6 +186,8 @@ To open a **card image** instead, use **Open card image file…** in the same di
 - A drive shows when the power was cut while driving (the DVR kept recording on its
   battery for a moment, then lost power) and when it was switched off. Recordings the DVR
   made because of an alarm (the G-sensor, a speed limit or motion) are marked **Alarm**.
+  Recordings the DVR has locked, so it won't record over them (an alarm's video, if the DVR
+  is set to lock it), have a lock (🔒), and a drive's summary says how many it has.
 - Recordings marked *no data* were listed by the DVR but have since been recorded over;
   playback skips them.
 - **Multi-view** (the default) shows the cameras together; **Camera 1–4** show one camera.

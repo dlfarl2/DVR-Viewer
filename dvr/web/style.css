@@ -618,6 +618,11 @@ body.searching .side-head, body.searching #selBar, body.searching #calPane { dis
 .drive-off { display: flex; align-items: center; gap: 8px; padding: 6px 12px 8px 40px; }
 .drive-off[hidden] { display: none; }
 .rec-badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #5a3a12; color: #ffc98a; margin-left: 8px; }
+.rec-badge { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.lock-ico { width: 11px; height: 11px; flex: none; }
+.rec-lock { display: inline-flex; align-items: center; margin-left: 8px; color: #9fcbff; }
+.rec-badge .rec-lock { margin-left: 0; color: inherit; }
+.drive-locked { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: #9fcbff; }
 .cal-d.route { background: none; color: var(--text); border: 1px dashed var(--accent); }
 .cal-blk.route { background: none; border: 1px dashed #5b9be0; box-sizing: border-box; }
 .cal-blk.route.on { border-color: #ff9f43; background: rgba(255,159,67,.25); }

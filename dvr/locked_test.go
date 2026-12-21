@@ -38,76 +38,50 @@ func sectorOf(t *testing.T, d DiskReader, s uint64) []byte {
 	return b
 }
 
-// withLockArea gives the made-up card a locked-recordings area holding recording C, and,
-// if drop is set, takes C out of the main list (so it is only in the locked area).
-func withLockArea(t *testing.T, drop bool) (DiskReader, uint32) {
+// withoutInMain takes recording id out of the made-up card's main list (its entry gets no
+// valid time), so it is only in the locked list.
+func withoutInMain(t *testing.T, id int) DiskReader {
 	t.Helper()
 	d := testcard.New()
-	c := mustCard(t, d)
-	cStart := c.byID[testcard.Recs().C].StartSector
+	start := mustCard(t, d).byID[id].StartSector
 	const hs = 20480000
 	h := sectorOf(t, d, hs)
 	list := uint64(binary.LittleEndian.Uint32(h[36:]))
 	n := int(binary.LittleEndian.Uint16(h[44:]))
-	var entry []byte
-	sec := map[uint64][]byte{}
-	for i := 0; i < n && entry == nil; i++ {
+	for i := 0; i < n; i++ {
 		s := list + uint64(i*32/sectorSize)
 		b := sectorOf(t, d, s)
-		if p, ok := sec[s]; ok {
-			b = p
-		}
 		e := b[i*32%sectorSize : i*32%sectorSize+32]
-		if binary.LittleEndian.Uint32(e[12:]) == cStart {
-			entry = append([]byte(nil), e...)
-			if drop {
-				copy(e[6:12], make([]byte, 6)) // no valid time: not listed
-				sec[s] = b
-			}
+		if binary.LittleEndian.Uint32(e[12:]) == start {
+			copy(e[6:12], make([]byte, 6))
+			return patched{d, map[uint64][]byte{s: b}}
 		}
 	}
-	if entry == nil {
-		t.Fatal("recording C not in the list")
-	}
-	const lockHdr, lockList = hs + 4, hs + 5
-	binary.LittleEndian.PutUint32(h[81:], lockHdr)
-	sec[hs] = h
-	lh := append([]byte(nil), h...)
-	binary.LittleEndian.PutUint32(lh[81:], 0)
-	binary.LittleEndian.PutUint32(lh[36:], lockList)
-	binary.LittleEndian.PutUint16(lh[44:], 1)
-	sec[lockHdr] = lh
-	tab := make([]byte, sectorSize)
-	copy(tab, entry)
-	sec[lockList] = tab
-	return patched{d, sec}, cStart
+	t.Fatalf("recording %d not in the list", id)
+	return nil
 }
 
 func TestLockedRecordings(t *testing.T) {
-	want := len(mustCard(t, testcard.New()).Recordings)
-	for _, drop := range []bool{false, true} {
-		d, cStart := withLockArea(t, drop)
-		c := mustCard(t, d)
-		if len(c.Recordings) != want {
-			t.Errorf("drop=%v: %d recordings, want %d", drop, len(c.Recordings), want)
+	ids := testcard.Recs()
+	check := func(name string, c *Card) {
+		t.Helper()
+		if len(c.Recordings) != 10 {
+			t.Errorf("%s: %d recordings, want 10", name, len(c.Recordings))
 		}
-		locked := 0
 		for _, r := range c.Recordings {
-			if r.Locked {
-				locked++
-				if r.StartSector != cStart || len(r.Cameras) != 4 {
-					t.Errorf("drop=%v: locked recording at %d with cameras %v", drop, r.StartSector, r.Cameras)
-				}
+			want := r.ID == ids.Alarm || r.ID == ids.Locked
+			if r.Locked != want {
+				t.Errorf("%s: recording %d locked = %v", name, r.ID, r.Locked)
+			}
+			if (r.Kind == 2) != (r.ID == ids.Alarm) {
+				t.Errorf("%s: recording %d kind %d", name, r.ID, r.Kind)
 			}
 		}
-		if locked != 1 {
-			t.Errorf("drop=%v: %d locked recordings, want 1", drop, locked)
+		if r := c.byID[ids.Locked]; len(r.Cameras) != 4 {
+			t.Errorf("%s: locked recording's cameras %v", name, r.Cameras)
 		}
 	}
-	// The made-up card itself has no locked area.
-	for _, r := range mustCard(t, testcard.New()).Recordings {
-		if r.Locked {
-			t.Fatal("a recording on the made-up card is marked locked")
-		}
-	}
+	check("made-up card", mustCard(t, testcard.New()))
+	// A locked recording that is no longer in the main list is still listed, from the locked list.
+	check("only in the locked list", mustCard(t, withoutInMain(t, ids.Locked)))
 }
