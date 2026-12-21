@@ -144,6 +144,13 @@ can't be used: Android doesn't let apps read a card's raw contents there.
 
 Exported videos are saved in **Downloads → DVR Viewer**.
 
+On a phone the app has two screens. **Browse** shows the calendar, search and the day's
+drives; tap a recording to open **Watch**, which has the video, its controls, **Mark start /
+Mark end** and **Export clip**, and the map below them. The calendar button at the top left
+(or the Back button) returns to Browse where you left it. Turn the phone sideways while
+watching and the video fills the screen: the controls fade during playback and a tap brings
+them back. The map moves with two fingers, so one finger can scroll the page.
+
 ## Using DVR Viewer
 
 ### Opening the card
@@ -203,7 +210,7 @@ To open a **card image** instead, use **Open card image file…** in the same di
 - **1× (playback speed)**, next to the sound button, plays at ½×, 2× or 4×. Sound plays
   only at 1×.
 - **Settings → Cameras to show** hides cameras that aren't connected.
-- **☰ Recordings** (or R) hides the panel on the left to give the video and map more room.
+- The panel icon in the top bar, **Recordings** (or R), hides the panel on the left to give the video and map more room.
 - Full screen: the ⛶ button, double-click the video, or F. The map stays visible in full screen.
 - Keys: Space play/pause · ←/→ back/forward 10 s · ↑/↓ previous/next recording ·
   1–4 camera · A Multi-view · L layout · R recordings panel · M sound · F full screen ·
