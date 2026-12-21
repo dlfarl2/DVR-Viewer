@@ -33,8 +33,8 @@ The README is the user guide; keep it in step with the app.
   repository deletes a branch when its PR is merged, so no clean-up is needed.
 - **Publish only when asked.** Pushing `release/next.md` to `main` publishes a release, so
   don't create or change it otherwise. Version numbers follow "Version numbers" in
-  `docs/DEVELOPING.md` (no alpha versions); after a release, move `VERSION` to the next
-  minor version.
+  `docs/DEVELOPING.md` (no alpha versions). The release PR also moves `VERSION` to the next
+  minor version (the release takes its number from `release/next.md`, not `VERSION`).
 - **Signing keys** are only on the owner's computer and in the `RELEASE_KEYS` secret.
   Never read, print or ask for them, or for tokens.
 

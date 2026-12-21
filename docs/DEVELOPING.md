@@ -179,9 +179,10 @@ Alpha versions (`-alpha.N`) are not used: test builds do that job. Betas and rel
 candidates are optional; a small version (a fix, or anything before 1.0 that has had a
 few days of use as test builds) can go straight to the finished version.
 
-**The `VERSION` file** holds the version being worked on. Right after a release it moves on
-to the next minor version (after 0.1.0, to 0.2.0); if a fix is needed first, it becomes
-0.1.1 instead.
+**The `VERSION` file** holds the version being worked on. The pull request that publishes a
+release also moves it on to the next minor version (releasing 0.1.0 moves it to 0.2.0): the
+release takes its number from `release/next.md`, not from `VERSION`. If a fix is needed
+first, it becomes 0.1.1 instead.
 
 **Limits** set by the Android version code (`android/build-apk.sh`): minor 0–99, patch 0–9,
 beta and rc numbers 1–99.
