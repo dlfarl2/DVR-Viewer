@@ -6,9 +6,8 @@ import (
 	"time"
 )
 
-// The tests that need a whole card (synthcard_test.go: the made-up card, or the real one in
-// DVR_TEST_IMAGE) name a recording by role (testIDs) and a moment as seconds from its
-// start, so no real dates or times are written in the tests.
+// The tests that need a whole card (synthcard_test.go: the made-up card) name a recording
+// by role (testIDs) and a moment as seconds from its start.
 
 // recAt is the time sec seconds into recording id, shifted by off seconds (labels), in the
 // form the export API takes.

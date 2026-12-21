@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Run with DVR_TEST_IMAGE=/path/to/image-or-folder go test -run TestExport -v
+// Run with go test -run TestExport -v
 // Writes the exported clips to DVR_TEST_OUT (default: a temp dir).
 func TestExport(t *testing.T) {
 	c, ids := openTestCard(t)

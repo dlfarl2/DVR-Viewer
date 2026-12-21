@@ -31,28 +31,26 @@ Needs Go 1.24 or newer (no Xcode or other tools).
 go run . /path/to/image    # run locally against an image file or folder
 
 go test ./...             # the tests that need a whole card run on a made-up one
-# The same tests on a real card image or partial image folder, if you have one:
-DVR_TEST_IMAGE=/path/to/image DVR_TEST_OUT=/tmp/out go test -run TestExport -v ./dvr/
 ```
 
-**The made-up test card** (`dvr/synthcard_test.go`) is what the export, layout, quality,
-stream, place index, DVR log and reports tests run on when `DVR_TEST_IMAGE` isn't set, so
-they run for everyone and in the builds on GitHub. It has ten recordings over three days
-(two recorded over, one of them 6 seconds long as when the power goes off), four cameras
-(camera 1 with sound, camera 2 at 720p), straight made-up roads near 40.x, -105.x with a
-hard braking and a stop where one recording ends and the next starts, a DVR log and
-tracking reports (plus one drive that has only reports). It is laid out like a real card
-(`docs/FORMAT.md`) but each 64 KiB packet is made only when read, so it takes no memory
-or disk. The pictures are two short test-pattern clips in `dvr/testdata`, made by
-`dev/make-test-clips.sh` (ffmpeg); the tests that re-encode with ffmpeg (and the page checks that need Node.js) skip when
-it isn't installed. `go test -v ./dvr/` lists every skipped test, and each skip says what
-to install to make it run.
+**The made-up test card** (`internal/testcard`) is what the export, layout, quality,
+stream, place index, DVR log, reports and Android bridge tests run on, so they run the
+same for everyone, with nothing to set up, and in the builds on GitHub. It has ten
+recordings over three days (two recorded over, one of them 6 seconds long as when the power
+goes off), four cameras (camera 1 with sound, camera 2 at 720p), straight made-up roads
+near 40.x, -105.x with a hard braking and a stop where one recording ends and the next
+starts, a DVR log and tracking reports (plus one drive that has only reports). It is laid
+out like a real card (`docs/FORMAT.md`) but each 64 KiB packet is made only when read, so
+it takes no memory or disk. The pictures are two short test-pattern clips in
+`internal/testcard/testdata`, made by `dev/make-test-clips.sh` (ffmpeg).
 
-The tests name recordings by role (`testIDs` in the same file: A, B and C follow one
-another, D is short, Other is on an earlier day), not by number, so they mean the same on
-either card. To run them on a real card, `realIDs` holds the recording numbers on the
-owner's full test card; another card needs its own numbers there (and its recordings need
-to fit what the tests ask for, such as 4:48-long recordings and three or more cameras).
+The tests that re-encode with ffmpeg, and the page checks that need Node.js, skip when
+that isn't installed. `go test -v ./dvr/` lists every skipped test, and each skip says
+what to install to make it run.
+
+The tests name recordings by role (`testIDs`: A, B and C follow one another, D is short,
+Other is on an earlier day), not by number. There is no way to point them at a real card:
+that is checked by hand (run the app on the card, see "Test data" below).
 
 Before committing, also run the page checks (Node.js):
 
@@ -251,6 +249,7 @@ USB mass-storage commands, strictly read-only. Requires Android 10 or newer.
 | `desktop/` | Installable desktop app (Wails): window, menus, card access (Mac `authopen`, Windows elevated helper, Linux `pkexec` helper), build scripts and installers |
 | `mobile/`, `android/` | Android app: `gomobile` bridge, WebView host, read-only USB card reader |
 | `docs/FORMAT.md` | The card's storage format |
+| `internal/testcard/` | The made-up card the tests run on (only tests import it) |
 | `release/` | Release notes, keys, update information and the package repositories' publishing script |
 | `packaging/` | Launch scripts and user README in the release zip |
 | `dev/` | Dev scripts (pull, build, run), web and translation checks, CJK font subsetting, `android-sim`, `make-test-card` |
