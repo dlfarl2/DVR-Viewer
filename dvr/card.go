@@ -3,7 +3,7 @@ package dvr
 // Reader for Teswell-format MDVR SD cards (as used by DvrPlayer V2.37).
 //
 // Layout (all sector numbers are 512-byte sectors from the start of the card):
-//   - Master header at sector 20480000. Bytes 0-6 = "Teswell".
+//   - Master header, usually at sector 20480000 (see headerSectors). Bytes 0-6 = "Teswell".
 //     Byte 511 = storage mode. Mode 1: file-table sector = u32 @36, file count = u16 @44.
 //     Mode 2: file-table sector = u32 @64, file count = u16 @80.
 //   - File table: one 32-byte entry per recording.
@@ -29,7 +29,6 @@ import (
 
 const (
 	sectorSize    = 512
-	headerSector  = 20480000
 	packetSize    = 64 * 1024
 	packetSectors = packetSize / sectorSize
 	packetHdrLen  = 64
@@ -37,6 +36,31 @@ const (
 )
 
 var errNotTeswell = errors.New("no Teswell DVR data found on this source")
+
+// headerSectors are where a master header can be, tried in this order as the vendor's
+// DvrPlayer does: the first one that starts "Teswell" is used. SD cards seen so far have
+// it at 20480000; the others are read from DvrPlayer and not yet seen on a card.
+var headerSectors = []uint64{0, 204800, 20480000, 512000000}
+
+// findHeader finds the master header on a disk and returns its sector and contents.
+// Positions past the end of the disk or that can't be read are skipped.
+func findHeader(f io.ReaderAt) (uint64, []byte, error) {
+	var firstErr error
+	for _, s := range headerSectors {
+		buf := make([]byte, sectorSize)
+		n, err := f.ReadAt(buf, int64(s)*sectorSize)
+		if n == len(buf) && string(buf[:7]) == "Teswell" {
+			return s, buf, nil
+		}
+		if err != nil && n < len(buf) && firstErr == nil && s == 20480000 {
+			firstErr = err // the usual place couldn't be read: say why
+		}
+	}
+	if firstErr != nil {
+		return 0, nil, firstErr
+	}
+	return 0, nil, errNotTeswell
+}
 
 type Recording struct {
 	ID          int       `json:"id"`
@@ -50,6 +74,8 @@ type Recording struct {
 	// Kind is the recording type from the recording list: 1 normal, 2 alarm (G-sensor,
 	// speed limit or motion), 3 cut short by a power failure (see docs/FORMAT.md).
 	Kind int `json:"kind"`
+	// Locked: kept by the recorder from being recorded over (see lockedRecordings).
+	Locked bool `json:"locked,omitempty"`
 
 	once     sync.Once
 	nPackets int       // number of 64 KiB packets in this recording
@@ -65,6 +91,7 @@ type Card struct {
 	Recordings []*Recording
 	byID       map[int]*Recording
 	header     []byte // the master header sector (storage mode 1 holds the log and report pointers)
+	hdrSector  uint64 // where the master header was found (see headerSectors)
 }
 
 func OpenCard(path string) (*Card, error) {
@@ -121,22 +148,22 @@ func HasTeswellHeader(path string) (bool, error) {
 
 // IsTeswell reports whether an opened disk holds a Teswell DVR card.
 func IsTeswell(f io.ReaderAt) (bool, error) {
-	buf := make([]byte, sectorSize)
-	if _, err := f.ReadAt(buf, headerSector*sectorSize); err != nil {
-		return false, err
+	_, _, err := findHeader(f)
+	if errors.Is(err, errNotTeswell) {
+		return false, nil
 	}
-	return string(buf[:7]) == "Teswell", nil
+	return err == nil, err
 }
 
 func (c *Card) loadIndex() error {
-	h, err := c.readSectors(headerSector, 1)
+	hs, h, err := findHeader(c.f)
+	if errors.Is(err, errNotTeswell) {
+		return err
+	}
 	if err != nil {
 		return fmt.Errorf("could not read the DVR header: %w", err)
 	}
-	if string(h[:7]) != "Teswell" {
-		return errNotTeswell
-	}
-	c.header = h
+	c.hdrSector, c.header = hs, h
 	var tableSector uint32
 	var count int
 	switch h[511] {
@@ -187,7 +214,7 @@ func (c *Card) loadIndex() error {
 		}
 		start := binary.LittleEndian.Uint32(e[12:])
 		end := binary.LittleEndian.Uint32(e[16:])
-		if start <= headerSector || (end != 0 && end < start) {
+		if uint64(start) <= c.hdrSector || (end != 0 && end < start) {
 			continue
 		}
 		if i < count {
@@ -197,20 +224,10 @@ func (c *Card) loadIndex() error {
 		} else if start <= maxCurrent {
 			continue // area since reused by newer recordings
 		}
-		var cams []int
-		for b := 0; b < 8; b++ {
-			if e[4]&(1<<b) != 0 {
-				cams = append(cams, b)
-			}
-			if e[5]&(1<<b) != 0 {
-				cams = append(cams, 8+b)
-			}
-		}
-		sort.Ints(cams)
-		label := string(bytes.TrimRight(bytes.Trim(e[22:28], "\x00"), "\x00"))
-		c.Recordings = append(c.Recordings, &Recording{
-			Start: t, StartSector: start, EndSector: end, Cameras: cams, Label: label, Kind: int(e[2]),
-		})
+		c.Recordings = append(c.Recordings, newRecording(e, t))
+	}
+	if h[511] == 1 {
+		c.Recordings = append(c.Recordings, c.lockedRecordings()...)
 	}
 	sort.Slice(c.Recordings, func(i, j int) bool { return c.Recordings[i].Start.Before(c.Recordings[j].Start) })
 	for i, r := range c.Recordings {
@@ -220,6 +237,72 @@ func (c *Card) loadIndex() error {
 		c.byID[i] = r
 	}
 	return nil
+}
+
+// newRecording makes a Recording from a recording-list entry e that starts at t.
+func newRecording(e []byte, t time.Time) *Recording {
+	var cams []int
+	for b := 0; b < 8; b++ {
+		if e[4]&(1<<b) != 0 {
+			cams = append(cams, b)
+		}
+		if e[5]&(1<<b) != 0 {
+			cams = append(cams, 8+b)
+		}
+	}
+	sort.Ints(cams)
+	label := string(bytes.TrimRight(bytes.Trim(e[22:28], "\x00"), "\x00"))
+	return &Recording{
+		Start: t, StartSector: binary.LittleEndian.Uint32(e[12:]), EndSector: binary.LittleEndian.Uint32(e[16:]),
+		Cameras: cams, Label: label, Kind: int(e[2]),
+	}
+}
+
+// lockedRecordings reads the locked recordings (see docs/FORMAT.md, "Locked recordings"):
+// in storage mode 1, master-header bytes 81-84 point to a second header laid out like the
+// first, with its own recording list. The recorder keeps these from being recorded over
+// (an alarm's video, when its alarm is set to lock). Ones already in the main list are
+// only marked.
+func (c *Card) lockedRecordings() []*Recording {
+	ls := uint64(binary.LittleEndian.Uint32(c.header[81:85]))
+	if ls == 0 || ls == c.hdrSector {
+		return nil
+	}
+	lh, err := c.readSectors(ls, 1)
+	if err != nil || string(lh[:7]) != "Teswell" {
+		return nil
+	}
+	list := uint64(binary.LittleEndian.Uint32(lh[36:]))
+	n := int(binary.LittleEndian.Uint16(lh[44:]))
+	if list == 0 || n == 0 {
+		return nil
+	}
+	table, err := c.readSectors(list, (n*32+sectorSize-1)/sectorSize)
+	if err != nil {
+		return nil
+	}
+	have := map[uint32]*Recording{}
+	for _, r := range c.Recordings {
+		have[r.StartSector] = r
+	}
+	var out []*Recording
+	for i := 0; i < n; i++ {
+		e := table[i*32 : i*32+32]
+		t, ok := parseTime(e[6:12])
+		start, end := binary.LittleEndian.Uint32(e[12:]), binary.LittleEndian.Uint32(e[16:])
+		if !ok || e[3] == 1 || start == 0 || uint64(start) == ls || (end != 0 && end < start) {
+			continue
+		}
+		if r := have[start]; r != nil {
+			r.Locked = true
+			continue
+		}
+		r := newRecording(e, t)
+		r.Locked = true
+		have[start] = r
+		out = append(out, r)
+	}
+	return out
 }
 
 func parseTime(b []byte) (time.Time, bool) {

@@ -74,16 +74,40 @@ func TestGTurn(t *testing.T) {
 }
 
 func TestStaleSpeed(t *testing.T) {
-	// Driving, then the speed stays at 40 km/h for 5 s while the position hardly moves,
-	// then 0 (as recorders do): those 5 s go.
+	// Driving, then the speed stays at 40 km/h for 5 s while the position hardly moves
+	// (about 1 m a second), then 0, as at a brief stop: the positions stay, with their speed
+	// worked out from them (about 4 km/h).
 	pts := driving(0, 10, 40, -105, 40)
 	last := pts[len(pts)-1]
 	for i := 0; i < 5; i++ {
 		pts = append(pts, fixPos{T: 10 + int64(i), Lat: last.Lat + float64(i+1)*0.00001, Lon: last.Lon, Kmh: 40})
 	}
 	pts = append(pts, fixPos{T: 15, Lat: last.Lat + 0.00005, Lon: last.Lon, Kmh: 0})
-	if d := noFix(pts, nil, nil, nil); count(d) != 5 || d[9] || !d[10] || d[15] {
-		t.Errorf("dropped %d: %v", count(d), d)
+	if d := noFix(pts, nil, nil, nil); count(d) != 0 {
+		t.Errorf("moving a little: dropped %d: %v", count(d), d)
+	}
+	sp := staleSpeeds(pts)
+	for k := range pts {
+		if k >= 10 && k < 15 {
+			if sp[k] < 2 || sp[k] > 8 {
+				t.Errorf("speed at %d: %d", k, sp[k])
+			}
+		} else if sp[k] != -1 {
+			t.Errorf("speed at %d changed to %d", k, sp[k])
+		}
+	}
+	// The same with the position not moving at all: a lost fix, left out, unless the
+	// location log says the GPS had a fix (standing still).
+	fr := driving(0, 10, 40, -105, 40)
+	at := fr[len(fr)-1]
+	for i := 0; i < 5; i++ {
+		fr = append(fr, fixPos{T: 10 + int64(i), Lat: at.Lat, Lon: at.Lon, Kmh: 40})
+	}
+	if d := noFix(fr, nil, nil, nil); count(d) != 5 || !d[10] || d[9] {
+		t.Errorf("frozen: dropped %d: %v", count(d), d)
+	}
+	if d := noFix(fr, nil, nil, func(int64, int64) int { return 1 }); count(d) != 0 {
+		t.Errorf("frozen with a fix: dropped %d", count(d))
 	}
 	// One repeated position while driving (the DVR does that now and then) stays.
 	rep := driving(0, 10, 36, -82, 30)

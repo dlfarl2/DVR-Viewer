@@ -167,7 +167,7 @@ func (c *Card) reportArea() (first, count uint64, ok bool) {
 		return 0, 0, false
 	}
 	hs := uint64(binary.LittleEndian.Uint32(h[72:]))
-	if hs <= headerSector {
+	if hs <= c.hdrSector {
 		return 0, 0, false
 	}
 	b, err := c.readSectors(hs, 1)
@@ -562,7 +562,7 @@ func (c *Card) readDVRLog() []LogEntry {
 		return out
 	}
 	hs := uint64(binary.LittleEndian.Uint32(h[60:]))
-	if hs <= headerSector {
+	if hs <= c.hdrSector {
 		return out
 	}
 	lh, err := c.readSectors(hs, 1)

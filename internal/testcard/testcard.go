@@ -40,8 +40,9 @@ const (
 // the order of their start times): A, B and C follow one another with video, D follows C
 // and is a few seconds long, B ends and C starts with the car standing still; Other is on
 // an earlier day; Gap is the first recording with video after some whose video was
-// recorded over; Extra is anywhere else.
-type IDs struct{ A, B, C, D, Other, Gap, Extra int }
+// recorded over; Extra is anywhere else. Alarm is an alarm recording (it is B) and Locked
+// one the DVR has locked (it is C; B is locked too, as an alarm's video can be).
+type IDs struct{ A, B, C, D, Other, Gap, Extra, Alarm, Locked int }
 
 // Recs gives the recording numbers on the card.
 func Recs() IDs { return synth().ids }
@@ -49,7 +50,8 @@ func Recs() IDs { return synth().ids }
 type synthRec struct {
 	start time.Time
 	secs  int
-	kind  int  // recording type: 1 normal, 3 cut short by the power going off
+	kind  int  // recording type: 1 normal, 2 alarm, 3 cut short by the power going off
+	lock  bool // also in the locked-recordings list
 	gone  bool // recorded over: the list has it, the card doesn't
 	drive int
 	off   int // seconds from the start of the drive
@@ -212,17 +214,20 @@ func buildSynth() *synthCard {
 		c.recs = append(c.recs, &synthRec{start: c.drives[drive].start.Add(time.Duration(off) * time.Second),
 			secs: secs, kind: kind, gone: gone, drive: drive, off: off})
 	}
+	locked := func() { c.recs[len(c.recs)-1].lock = true }
 	add(0, 0, 288, 1, true) // 0, 1: recorded over
 	add(0, 288, 288, 1, true)
 	add(0, 576, 288, 3, false) // 2: Other, and the first with video
 	add(1, 0, 288, 1, false)   // 3: A
-	add(1, 288, 288, 1, false) // 4: B
-	add(1, 576, 288, 1, false) // 5: C
+	add(1, 288, 288, 2, false) // 4: B, an alarm recording, locked
+	locked()
+	add(1, 576, 288, 1, false) // 5: C, locked
+	locked()
 	add(1, 864, 6, 3, false)   // 6: D
 	add(2, 0, 288, 1, false)   // 7
 	add(2, 288, 288, 1, false) // 8
 	add(2, 576, 120, 3, false) // 9
-	c.ids = IDs{A: 3, B: 4, C: 5, D: 6, Other: 2, Gap: 2, Extra: 8}
+	c.ids = IDs{A: 3, B: 4, C: 5, D: 6, Other: 2, Gap: 2, Extra: 8, Alarm: 4, Locked: 5}
 
 	// Lay the recordings out one after the other from the start of the data area.
 	sector := uint32(synthDataStart)
@@ -259,9 +264,7 @@ func (c *synthCard) buildHead(logAt, repAt int64) []byte {
 	binary.LittleEndian.PutUint16(h[44:], uint16(len(c.recs)))
 	u32(h[60:], uint32(logAt))
 	u32(h[72:], uint32(repAt))
-	table := h[8*sectorSize:]
-	for i, r := range c.recs {
-		e := table[i*32:]
+	entry := func(e []byte, i int, r *synthRec) {
 		binary.LittleEndian.PutUint16(e, uint16(i))
 		e[2], e[4] = byte(r.kind), 0x0f
 		put3(e[6:], r.start)
@@ -269,6 +272,25 @@ func (c *synthCard) buildHead(logAt, repAt int64) []byte {
 		u32(e[16:], r.end)
 		copy(e[22:], "000000")
 	}
+	table := h[8*sectorSize:]
+	for i, r := range c.recs {
+		entry(table[i*32:], i, r)
+	}
+	// The locked recordings: master-header bytes 81-84 point to a second header (sector
+	// +4) laid out like the first, whose recording list (sector +5) has them again.
+	u32(h[81:], headerSector+4)
+	lh := h[4*sectorSize : 5*sectorSize]
+	copy(lh, h[:sectorSize])
+	u32(lh[81:], 0)
+	u32(lh[36:], headerSector+5)
+	n := 0
+	for i, r := range c.recs {
+		if r.lock {
+			entry(h[5*sectorSize+n*32:], i, r)
+			n++
+		}
+	}
+	binary.LittleEndian.PutUint16(lh[44:], uint16(n))
 	return h
 }
 

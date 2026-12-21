@@ -15,9 +15,18 @@ itself. All sector numbers are 512-byte sectors from the start of the card. Valu
 
 ## Master header: sector 20480000
 
+Where the header is: every card seen so far has it at sector 20480000 (about 10.5 GB in).
+DvrPlayer looks in four places, in this order, and uses the first sector whose bytes 0-7
+are `Teswell ` (with a trailing space): sectors **0, 204800 (100 MiB in), 20480000 and
+512000000 (about 262 GB in)**. DVR Viewer tries the same places in the same order. The other
+three are read from DvrPlayer's code and not yet seen on a card or disk; which recorders or
+disk sizes use them isn't known. The sector numbers in the header are absolute (from the
+start of the disk) wherever the header is; DVR Viewer also assumes the recordings come
+after the header.
+
 | Bytes | Meaning |
 |---|---|
-| 0-6 | `Teswell` |
+| 0-6 | `Teswell` (DvrPlayer checks bytes 0-7, `Teswell `) |
 | 511 | Storage mode |
 
 - Mode 1: recording-list sector = u32 LE at byte 36, recording count = u16 LE at byte 44
@@ -32,6 +41,39 @@ Other mode-1 fields (u32 LE sector numbers, *observed*):
 | 28 | Day index (below) |
 | 60 | Log area (below) |
 | 72 | Queued tracking reports (below) |
+
+## More than one disk (from DvrPlayer's code, not seen on a card)
+
+The SD4FH recorders have two card slots ("SD1" and "SD2"); the manual says only "2xSD
+card ... auto overwritten and cycle storage". What DvrPlayer V2.37 does with several disks:
+
+- **Open HDD** scans the computer's physical drives, starting at `\\.\PhysicalDrive1`
+  (setting `HDD_StartID` in its configuration file, 1 or 2, so the system disk 0 is skipped)
+  and going up to drive 8, and keeps up to **four** disks that have a Teswell header.
+- Each disk gets its own slot: its own drive handle, header position, storage mode and copy
+  of the header, and its recordings are read from that disk alone.
+- The file list shows each disk as its own branch, "Mobile DVR_1" to "Mobile DVR_4", each
+  with its own "UnLockFile" and "LockFile" folders and days under them. The list is cleared
+  once when the scan starts; the disks' recordings are never merged into one list.
+- Nothing in it compares recordings across disks (no matching of times or sequence
+  numbers) and there is no "mirror" wording. So DvrPlayer shows two cards side by side as
+  two separate sets of recordings, whether the recorder mirrors them or fills one after the
+  other; which it does is not known. DVR Viewer opens one card at a time, which matches
+  one branch of DvrPlayer's list.
+
+The recorder's "Mirror_Rec" setting (sub-stream or main stream) is a different thing: a
+second, smaller copy of the video. Where it is stored isn't known.
+
+## Locked recordings (from DvrPlayer's code, not seen on a card)
+
+In storage mode 1, DvrPlayer reads a u32 LE from bytes 81-84 of the master header (as its
+code reads it; byte 80 may be a flag). If the sector it points to starts `Teswell `, that
+sector is a second header with the same layout (recording list at its byte 36 and so on),
+and DvrPlayer lists its recordings in a "LockFile" folder, apart from the main list's
+"UnLockFile". These are the recordings the recorder keeps from being recorded over: its
+manual's alarm settings have a "Lock" option ("Won't cover this alarm video"). On the card
+seen so far bytes 80-87 are 0, so it has none. DVR Viewer lists them with the other
+recordings (ones in both lists once), marked as locked.
 
 ## Recording list: 32 bytes per recording
 
@@ -54,6 +96,21 @@ Recording types (byte 2), as DvrPlayer labels them:
 | 2 | Alarm recording: G-sensor, speed limit or motion |
 | 3 | Power failure: the recording cut short when power was lost |
 | 4, 5 | "Record" |
+
+DvrPlayer's file list adds a letter to each recording's name from the low 4 bits of byte 2
+(read from its code; the manual lists `_P`, `_E` and `_S`):
+
+| Low 4 bits | Suffix |
+|---|---|
+| 0 | `_M` |
+| 1 | none |
+| 2 | `_S` |
+| 3 | `_P` |
+| 7 | `_T` |
+| any other | `_E` |
+
+It also adds `_Fire` when bit 4 (0x10) of byte 2 is set, and `_P` to the newest recording
+(sequence number + 1 = the header's count), which a card removed while recording ends with.
 
 On the card, 1 and 3 were the only values: every drive (98 of 98) ends with a type-3
 recording, and no type-1 recording is followed by a gap. Normal recordings are 4:48 long.
@@ -100,10 +157,23 @@ GPS's sideways estimate (about 0.16 g where the GPS says 0.4 g or more) but is s
 straight roads (sd 0.02 g), and reads negative in right turns. The offsets depend on how
 the recorder is mounted and the road's slope: take the median while driving as zero.
 
+*Checked again over a whole card* (about 36 hours of driving, 4-second windows against the
+DVR's speed, byte 34): byte 52 reads about 1.4 times the speed's deceleration when slowing
+and about half its acceleration when speeding up. Where it shows braking of 0.35-0.45 g for
+2 seconds, the speed usually falls at only 0.1-0.25 g (median 0.16 g). But the DVR's speed
+lags and smooths (see below), which flattens short, sharp braking, so this doesn't show
+which of the two is right; the G-sensor also varies by several steps from one packet to the
+next at highway speed (vibration). Both show when braking happens; how hard is uncertain.
+
 GPS without a fix (*observed*): the DVR keeps writing the last position, unchanged, with a
 speed of 0 (for minutes after starting, sometimes) and marks it valid; nothing in the header
 tells it apart. After stopping or losing the fix it can also repeat the last speed for a
 few seconds while the position stays put, then write 0. See `dvr/nofix.go`.
+
+The speed (byte 34) lags the position badly around stops (*observed*): at brief stops at
+lights it kept reading 40-63 km/h, falling by about 1 km/h a second, for 12-15 s while the
+position moved under 1 m a second (the GPS had a fix, 13 satellites in the location log),
+and it read low again as the vehicle pulled away. The positions are the better guide there.
  Observed streams: 1920x1080 or 1280x720 per camera, at the frame rate set
 on the recorder. Sound rides in the packets of the camera whose connection it came in
 through (the recorder has an independent audio input per camera, usually a camera's own
@@ -126,6 +196,7 @@ and for combined videos, the chosen camera's (`dvr/sound.go`).
 32 bytes per day with recordings: sequence number (u16 LE), date (year-1900, month, day),
 the first recording's sequence number (u16 LE, byte 6), its start sector (u32 LE, byte 8)
 and the vehicle label (bytes 15-30).
+DvrPlayer reads the first 96 entries (3 KiB) for its list of days.
 
 ## Log: area at header byte 60
 

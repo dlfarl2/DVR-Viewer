@@ -31,7 +31,7 @@ import (
 
 const (
 	indexStride  = 8 // packets between samples: about one position a second (driving events need it)
-	indexVersion = 4 // 2: one a second, with heading; 3: with the G-sensor; 4: one saved by a partial card copy, with empty entries, is read again
+	indexVersion = 5 // 2: one a second, with heading; 3: with the G-sensor; 4: one saved by a partial card copy, with empty entries, is read again; 5: positions with a stale speed are kept, with the speed from the positions
 	idxW         = 8 // values per position
 )
 
@@ -202,7 +202,7 @@ func recKey(r *Recording) string {
 // the vehicle label, so the same card is recognised however it was opened.
 func cardKey(c *Card) string {
 	h := sha256.New()
-	if b, err := c.readSectors(headerSector, 1); err == nil {
+	if b := c.header; len(b) >= 20 {
 		h.Write(b[:20])
 	}
 	labels := map[string]int{}

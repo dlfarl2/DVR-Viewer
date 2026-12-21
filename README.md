@@ -186,6 +186,8 @@ To open a **card image** instead, use **Open card image file…** in the same di
 - A drive shows when the power was cut while driving (the DVR kept recording on its
   battery for a moment, then lost power) and when it was switched off. Recordings the DVR
   made because of an alarm (the G-sensor, a speed limit or motion) are marked **Alarm**.
+  Recordings the DVR has locked, so it won't record over them (an alarm's video, if the DVR
+  is set to lock it), have a lock (🔒), and a drive's summary says how many it has.
 - Recordings marked *no data* were listed by the DVR but have since been recorded over;
   playback skips them.
 - **Multi-view** (the default) shows the cameras together; **Camera 1–4** show one camera.
@@ -229,7 +231,10 @@ a measurement: very short jolts (a pothole, say) don't show.
 
 Where the GPS had no fix (often for the first few minutes after the vehicle starts) the DVR
 still writes a position, the last one it had, with a speed of 0. DVR Viewer leaves those
-out and shows **no GPS fix** instead of a speed; the speed curve has a gap there.
+out and shows **no GPS fix** instead of a speed; the speed curve has a gap there. The DVR's
+speed also lags at stops: it can keep showing 40 km/h or more for 10 seconds or so after the
+vehicle has stopped at a light. There DVR Viewer works the speed out from the positions
+instead.
 
 Next to the speed, the satellite icon shows how many GPS satellites were in use. It's
 orange below 5, when the fix is easily lost, and 0 means no fix. The count comes from the
