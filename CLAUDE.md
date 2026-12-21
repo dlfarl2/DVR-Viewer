@@ -25,8 +25,11 @@ The README is the user guide; keep it in step with the app.
   behaviour is unclear, rather than guessing.
 - **Feature ideas** are GitHub issues labelled `idea`. Read the matching one before
   researching a feature, and add new findings to it.
-- **Work on a branch.** Merge to `main` only when the owner approves: every push to `main`
-  that touches the app starts test builds for all four systems.
+- **Work on a branch, merge by pull request.** Push the branch and open a pull request; never
+  push to `main` directly, not even a fast-forward. Merge only when the owner approves (the
+  owner can ask for the merge, then use the PR's merge, not a local one): every push to `main`
+  that touches the app starts test builds for all four systems. The repository deletes a
+  branch when its PR is merged, so no clean-up is needed.
 - **Publish only when asked.** Pushing `release/next.md` to `main` publishes a release, so
   don't create or change it otherwise. Version numbers follow "Version numbers" in
   `docs/DEVELOPING.md` (no alpha versions); after a release, move `VERSION` to the next
