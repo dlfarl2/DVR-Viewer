@@ -1252,7 +1252,13 @@ setInterval(() => {
     }
   }
   const b = s.video.buffered;
-  const atEnd = s.done && (!b.length || b.end(b.length - 1) - s.video.currentTime < 0.3);
+  // Some players (the Android WebView) stop a second or less before the end of what was loaded,
+  // never reaching the buffer's end: a picture that has not moved for over a second, within
+  // the last 3 seconds of a fully loaded recording, is the end too.
+  const now = Date.now();
+  if (s.lastT !== s.video.currentTime) { s.lastT = s.video.currentTime; s.lastTAt = now; }
+  const stalledAtEnd = s.done && !s.video.paused && now - s.lastTAt > 1200 && at >= Number($('seek').max) - 3;
+  const atEnd = s.done && (s.video.ended || stalledAtEnd || !b.length || b.end(b.length - 1) - s.video.currentTime < 0.3);
   if (atEnd && !s.video.paused && !s.endHandled) {
     s.endHandled = true;
     if ($('autoNext').checked) {
