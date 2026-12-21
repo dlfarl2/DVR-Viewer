@@ -85,7 +85,8 @@ func TestNativeGuardAndSave(t *testing.T) {
 	if w := do("POST", "/api/native/reveal", `{"path":"/etc/passwd"}`, true); w.Code != 403 {
 		t.Fatalf("reveal unknown: %d", w.Code)
 	}
-	if w := do("POST", "/api/native/reveal", `{"path":"`+res.Saved[1]+`"}`, true); w.Code != 200 {
+	body, _ := json.Marshal(map[string]string{"path": res.Saved[1]}) // Windows paths have backslashes
+	if w := do("POST", "/api/native/reveal", string(body), true); w.Code != 200 {
 		t.Fatalf("reveal: %d %s", w.Code, w.Body)
 	}
 	if w := do("POST", "/api/native/openurl", `{"url":"file:///etc/passwd"}`, true); w.Code != 400 {

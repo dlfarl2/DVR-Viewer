@@ -1,0 +1,6 @@
+# Checked out as they are, whatever the system's line endings: the tests compare the bundled
+# libraries' checksums, and the test clips are video.
+dvr/web/leaflet.js -text
+dvr/web/leaflet.css -text
+dvr/web/jmuxer.min.js -text
+*.h264 binary
