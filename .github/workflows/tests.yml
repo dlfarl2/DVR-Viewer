@@ -37,6 +37,7 @@ jobs:
           go-version-file: go.mod
       - name: Install ffmpeg (Linux only)
         if: runner.os == 'Linux'
+        timeout-minutes: 10
         run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
       - run: go vet ./...
       - run: go test -v -timeout 20m ./...
