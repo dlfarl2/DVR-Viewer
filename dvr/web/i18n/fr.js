@@ -105,6 +105,7 @@ I18N.messages.fr = {
   "play.unpluggedSearch": "Le lecteur de cartes a été débranché. Rebranchez-le et appuyez sur Rechercher la carte.",
 
   "map.google": "Ouvrir dans Google Maps",
+  "map.twoFingers": "Déplacez la carte avec deux doigts",
   "map.follow": "Suivre",
   "map.view": "Vue de la carte",
   "map.viewDrive": "Trajet",

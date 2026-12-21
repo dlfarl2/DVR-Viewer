@@ -93,16 +93,22 @@ async function refreshStatus() {
   state.version = s.version; state.testVersion = !!s.testVersion; state.releasesPage = s.releasesPage;
   if (!state.updatesStarted) { state.updatesStarted = true; startUpdateChecks(); }
   if (s.source) {
-    $('sourceLabel').textContent = t('top.source', { source: s.source, n: s.count });
+    setSourceLabel(t('top.source', { source: s.source, n: s.count }));
     await loadRecordings();
   } else {
-    $('sourceLabel').textContent = t('top.noCard');
+    setSourceLabel(t('top.noCard'));
     openSourceDialog(errorText(s.error));
     if (state.platform === 'android' && !state.autoDetected) {
       state.autoDetected = true;
       $('detectBtn').click();
     }
   }
+}
+
+// The card's name and size. On the phone the top bar has no room for the text, so the card button carries it.
+function setSourceLabel(text) {
+  $('sourceLabel').textContent = text;
+  if (state.platform === 'android') $('changeSourceBtn').title = text;
 }
 
 function setPlatform(p) {
@@ -112,6 +118,8 @@ function setPlatform(p) {
   if (p === 'android') {
     $('changeSourceBtn').setAttribute('data-i18n-aria-label', 'top.card');
     $('changeSourceBtn').setAttribute('aria-label', t('top.card'));
+    $('changeSourceBtn').title = $('sourceLabel').textContent;
+    syncListBtn();
     $('sourceHelp').textContent = t('src.helpAndroid');
     $('detectBtn').textContent = t('src.searchAndroid');
   }
@@ -612,8 +620,7 @@ async function selectRecording(r, offset = 0) {
   hideRouteView(); // routes.js
   state.current = r;
   playSeq++;
-  // On a phone the list is below the player: bring the player into view.
-  if (window.matchMedia('(max-width: 760px), (max-height: 500px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' });
+  setWatching(true); // on a phone: the Watch screen
   calendarPlaying(r); // its day in the calendar
   markPlaying(r, true);
   const vis = visibleCameras(r);
@@ -1271,7 +1278,12 @@ $('selectBtn').onclick = () => setSelecting(!state.selecting);
 
 async function onRowClick(r, e) {
   const multi = e.shiftKey || e.metaKey || e.ctrlKey;
-  if (!state.selecting && !multi) { lastRowClicked = r; selectRecording(r); return; }
+  if (!state.selecting && !multi) {
+    lastRowClicked = r;
+    // On a phone, the recording that is already open: back to the Watch screen as it was.
+    if (isPhoneApp() && state.current === r && session && !document.body.classList.contains('watching')) { setWatching(true); return; }
+    selectRecording(r); return;
+  }
   if (!state.selecting) setSelecting(true);
   e.preventDefault();
   if (e.shiftKey && lastRowClicked) {
@@ -1920,13 +1932,77 @@ function renderExportFiles(j) {
 function setListHidden(hide) {
   document.body.classList.toggle('list-hidden', hide);
   localStorage.setItem('listHidden', hide ? '1' : '0');
-  const b = $('listBtn');
+  syncListBtn();
+}
+function syncListBtn() {
+  const b = $('listBtn'), hide = document.body.classList.contains('list-hidden');
+  if (isPhoneApp()) { // the Watch screen's way back to the Recordings
+    b.removeAttribute('aria-pressed'); b.classList.remove('on');
+    b.title = t('top.recordings'); b.setAttribute('aria-label', t('top.recordings'));
+    return;
+  }
+  b.removeAttribute('aria-label');
   b.setAttribute('aria-pressed', String(!hide));
   b.classList.toggle('on', !hide);
   b.title = t(hide ? 'top.listShow' : 'top.listHide');
 }
-$('listBtn').onclick = () => { setListHidden(!document.body.classList.contains('list-hidden')); $('listBtn').blur(); };
+$('listBtn').onclick = () => {
+  if (isPhoneApp()) setWatching(false);
+  else setListHidden(!document.body.classList.contains('list-hidden'));
+  $('listBtn').blur();
+};
+
+// ---------- phone: a Browse screen and a Watch screen ----------
+// In the Android app on a phone the page is two screens. Browse: the calendar, search and the
+// day's drives. Watch: the video, its controls, Mark/Export and the map. Choosing a recording
+// opens Watch; the calendar button in the top bar (or the Back button) returns to Browse.
+// Turned to landscape, Watch becomes a theater: the video fills the screen.
+const phoneMq = window.matchMedia('(max-width: 760px), (max-height: 500px)');
+const landscapeMq = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+const isPhoneApp = () => state.platform === 'android' && phoneMq.matches;
+let browseScroll = 0;
+function setWatching(on) {
+  const was = document.body.classList.contains('watching');
+  if (on === was) { syncTheater(); return; }
+  if (!on) pauseForBrowse();
+  if (on) browseScroll = window.scrollY;
+  document.body.classList.toggle('watching', on);
+  syncTheater();
+  if (!isPhoneApp()) return;
+  window.scrollTo(0, on ? 0 : browseScroll); // Browse comes back where it was left
+}
+// Going back to Browse stops the video, so it doesn't play on unseen.
+function pauseForBrowse() {
+  if (!isPhoneApp()) return;
+  const s = session;
+  if (s && !s.stopped) { s.userPaused = true; if (s.video) s.video.pause(); updatePlayBtn(); }
+  if (typeof routes !== 'undefined' && routes.view && routes.view.playing) routePlay(false);
+}
+function syncTheater() {
+  const b = document.body;
+  const on = isPhoneApp() && b.classList.contains('watching') && !b.classList.contains('route-mode') && landscapeMq.matches;
+  if (on === b.classList.contains('theater')) return;
+  b.classList.toggle('theater', on);
+  $('player').classList.toggle('fs', on || !!fsElement());
+  applyLayout();
+  wakeControls();
+}
+landscapeMq.addEventListener('change', syncTheater);
+phoneMq.addEventListener('change', () => { syncListBtn(); syncTheater(); });
 setListHidden(localStorage.getItem('listHidden') === '1');
+
+// Touch screens: one finger scrolls the page, two move the map.
+const mapTwoFingers = () => state.platform === 'android' && L.Browser.touch;
+function addMapHint(m) {
+  if (!mapTwoFingers()) return;
+  const c = m.getContainer(), h = document.createElement('div');
+  h.className = 'map-hint'; h.textContent = t('map.twoFingers'); c.appendChild(h);
+  let tm = null;
+  c.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) { h.classList.remove('show'); return; }
+    h.classList.add('show'); clearTimeout(tm); tm = setTimeout(() => h.classList.remove('show'), 1400);
+  }, { passive: true });
+}
 
 // Space is play/pause: stop it from also pressing whichever button has the focus.
 document.addEventListener('keyup', (e) => {
@@ -2035,7 +2111,8 @@ function buildSwitcher() {
 function ensureMap() {
   if (mapState.map) return mapState.map;
   // zoomSnap: zoom between whole levels too, so a route fills the map whatever its size.
-  const m = L.map('map', { zoomControl: false, attributionControl: true, zoomSnap: 0.1, zoomDelta: 1, wheelPxPerZoomLevel: 120 });
+  const m = L.map('map', { zoomControl: false, attributionControl: true, zoomSnap: 0.1, zoomDelta: 1, wheelPxPerZoomLevel: 120, dragging: !mapTwoFingers() });
+  addMapHint(m);
   L.control.zoom({ zoomInTitle: t('map.zoomIn'), zoomOutTitle: t('map.zoomOut') }).addTo(m);
   m.attributionControl.setPrefix('');
   // The map credit sits in the bar under the map, where it covers nothing.
@@ -2508,7 +2585,7 @@ function wakeControls() {
 function onFullscreenChange() {
   const on = fsElement() === $('player');
   if (state.nativeFullscreen) postJSON('/api/native/fullscreen', { on }).catch(() => {});
-  $('player').classList.toggle('fs', on);
+  $('player').classList.toggle('fs', on || document.body.classList.contains('theater'));
   applyLayout(); // a map panel becomes a tile in full screen
   $('fsBtn').textContent = on ? '✕' : '⛶';
   $('fsBtn').title = t(on ? 'play.fsExit' : 'play.fs');
@@ -2543,7 +2620,8 @@ window.dvrNativeEvent = (kind) => {
     stopPlayback();
     state.current = null;
     $('sideInfo').textContent = ''; $('calGrid').textContent = ''; $('calDay').textContent = ''; $('calMonth').textContent = '';
-    $('sourceLabel').textContent = t('top.noCard');
+    setSourceLabel(t('top.noCard'));
+    setWatching(false);
     $('recTitle').textContent = t('rec.select'); $('recSub').textContent = ''; $('tabs').innerHTML = '';
     $('clock').hidden = true;
     for (const id of ['playBtn', 'seek', 'markInBtn', 'markOutBtn', 'exportBtn']) $(id).disabled = true;
@@ -2557,6 +2635,7 @@ window.dvrBack = () => {
   const d = document.querySelector('dialog[open]');
   if (d) { d.close(); return true; }
   if (state.selecting) { setSelecting(false); return true; }
+  if (isPhoneApp() && document.body.classList.contains('watching')) { setWatching(false); return true; }
   return false;
 };
 

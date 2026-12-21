@@ -105,6 +105,7 @@ I18N.messages.ja = {
   "play.unpluggedSearch": "カードリーダーが取り外されました。接続し直して「カードを検索」を押してください。",
 
   "map.google": "Google マップで開く",
+  "map.twoFingers": "地図を動かすには 2 本の指を使ってください",
   "map.follow": "追従",
   "map.view": "地図の表示",
   "map.viewDrive": "走行",

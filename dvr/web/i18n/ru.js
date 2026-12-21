@@ -113,6 +113,7 @@ I18N.messages.ru = {
 
   // Map
   'map.google': 'Открыть в Google Картах',
+  'map.twoFingers': 'Двигайте карту двумя пальцами',
   'map.follow': 'Следовать',
   'map.view': 'Вид карты',
   'map.viewDrive': 'Поездка',

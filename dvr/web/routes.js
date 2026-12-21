@@ -52,7 +52,8 @@ function makeRouteDrive(d) {
 // ---------- the route view ----------
 function routeMap() {
   if (routes.map) return routes.map;
-  const m = routes.map = L.map('routeMap', { zoomControl: true, attributionControl: true });
+  const m = routes.map = L.map('routeMap', { zoomControl: true, attributionControl: true, dragging: !mapTwoFingers() });
+  addMapHint(m);
   m.attributionControl.setPrefix('');
   routes.tiles = makeTiles(mapLayer()).addTo(m);
   // The window changing size (a phone turned, say): show the whole drive again.
@@ -82,6 +83,7 @@ async function showRoute(d, at = 0) {
   document.querySelectorAll(`.route-drive[data-route="${d.id}"]`).forEach((e) => e.classList.add('playing'));
   document.body.classList.add('route-mode');
   $('routeView').hidden = false;
+  setWatching(true); // on a phone: the Watch screen
   $('recTitle').textContent = `${dayLabel(d.day)} · ${hhmm(d.start)} – ${hhmm(d.end)}`;
   $('recSub').textContent = t('route.sub');
   let pts = [];

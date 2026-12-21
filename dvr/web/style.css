@@ -200,6 +200,62 @@ body.native .browser-only, body.android .browser-only { display: none !important
   dialog { width: 96vw; max-height: 92vh; overflow-y: auto; }
 }
 
+/* ---------- Android phone: Browse and Watch screens ---------- */
+@media (max-width: 760px), (max-height: 500px) {
+  /* One screen at a time: Browse (calendar, search, the day's drives) or Watch (the video). */
+  body.android:not(.watching) .main { display: none; }
+  body.android:not(.watching) .sidebar { display: flex; }
+  body.android.watching .sidebar { display: none; }
+  body.android:not(.watching) #listBtn { display: none; }
+  body.android .list-btn .ico-side { display: none; }
+  body.android .list-btn .ico-cal { display: block; }
+  body.android .list-btn.on { border-color: var(--line); }
+  /* A slim top bar that scrolls away: the card's name and size are the card button's tooltip. */
+  body.android .topbar { position: static; flex-wrap: nowrap; gap: 4px; min-height: 52px; padding: 4px 8px; }
+  body.android .brand { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.android .source-wrap { order: 0; flex: none; flex-basis: auto; }
+  body.android .source { display: none; }
+  body.android .icon-btn, body.android .source-wrap .icon-btn { width: 40px; height: 44px; }
+  body.android .list-btn { width: 40px; padding: 0; justify-content: center; }
+  /* Touch targets: 44 px, and a larger checkbox whose whole label can be tapped. */
+  body.android button, body.android select, body.android input:not([type=checkbox]):not([type=range]):not([type=radio]) { min-height: 44px; }
+  body.android .small-btn { min-height: 44px; padding: 4px 12px; }
+  body.android input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+  body.android .selbox { width: 22px; height: 22px; }
+  body.android label.check, body.android label.auto, body.android .cal-dayname { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+  body.android #seek, body.android #routeSeek { height: 36px; }
+  /* The map: one finger scrolls the page, two move the map; a shorter map in portrait. */
+  body.android #map { height: 30vh; min-height: 200px; }
+  .map-hint { position: absolute; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; font-size: 15px; color: #fff; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .map-hint.show { opacity: 1; }
+  /* Watch, portrait: video, controls, Mark and Export, then the map. */
+  body.android.watching:not(.theater) .main { padding-top: 6px; }
+  body.android.watching:not(.theater) .player, body.android.watching:not(.theater) .view { display: contents; }
+  body.android.watching:not(.theater) .rec-head { order: 0; }
+  body.android.watching:not(.theater) .tabs { order: 1; }
+  body.android.watching:not(.theater) .stage { order: 2; }
+  body.android.watching:not(.theater) #playControls { order: 3; }
+  body.android.watching:not(.theater) .seek-legend { order: 4; }
+  body.android.watching:not(.theater) .route-view { order: 4; }
+  body.android.watching:not(.theater) .export-row { order: 5; }
+  body.android.watching:not(.theater) .view > .mappanel { order: 6; margin-top: 10px; }
+  body.android.watching:not(.theater) .layout-menu { position: fixed; top: 8px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 16px); overflow-y: auto; }
+}
+
+/* Watch, landscape: a theater. The video fills the screen; the controls fade, and a tap brings them back. */
+body.theater { overflow: hidden; }
+body.theater .topbar, body.theater .sidebar, body.theater .rec-head, body.theater .export-row, body.theater .route-view, body.theater .keys-link, body.theater #updateBar { display: none !important; }
+body.theater .main { padding: 0; }
+body.theater .player.fs { position: fixed; inset: 0; z-index: 30; width: auto; height: auto; display: flex; }
+body.theater .player.fs .view { display: flex; flex: 1; min-height: 0; gap: 0; }
+body.theater .player.fs .tabs { right: 8px; top: max(8px, env(safe-area-inset-top)); flex-wrap: nowrap; gap: 6px; }
+body.theater .player.fs .tabs > button { flex: 1 1 0; min-width: 0; padding: 8px 6px; }
+body.theater .player.fs .tabs .multi-group { flex: 0 0 auto; display: flex; margin: 0; }
+body.theater .player.fs .tabs .multi-group button { flex: 0 0 auto; padding: 8px 12px; }
+body.theater .player.fs #playControls { padding: 22px 12px max(8px, env(safe-area-inset-bottom)); gap: 8px; }
+body.theater .player.fs #seekLegend { display: none; }
+body.theater .layout-menu { top: 56px; right: 8px; max-height: calc(100% - 64px); overflow-y: auto; }
+
 /* ---------- full screen player ---------- */
 .player.fs { background: #000; position: relative; width: 100%; height: 100%; }
 .player.fs .stage { flex: 1; aspect-ratio: auto; border-radius: 0; min-height: 0; }
@@ -404,6 +460,10 @@ body.list-hidden .sidebar { display: none; }
 .list-btn { white-space: nowrap; }
 .list-btn.on { border-color: var(--accent); }
 @media (max-width: 760px) { .list-txt { display: none; } }
+.list-btn { display: inline-flex; align-items: center; gap: 6px; }
+.list-btn .ico-cal { display: none; }
+.list-btn .side-fill { fill-opacity: .18; }
+.list-btn.on .side-fill { fill-opacity: .85; }
 /* ---------- Settings: collapsible sections, each heading showing its current setting ---------- */
 #camDialog { width: min(580px, 94vw); }
 .set-sec { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; background: var(--panel-2); }

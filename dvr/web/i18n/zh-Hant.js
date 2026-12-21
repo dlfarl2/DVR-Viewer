@@ -105,6 +105,7 @@ I18N.messages['zh-Hant'] = {
   "play.unpluggedSearch": "讀卡機已拔除。請重新插入，再點按「搜尋記憶卡」。",
 
   "map.google": "在 Google 地圖中開啟",
+  "map.twoFingers": "用兩根手指移動地圖",
   "map.follow": "跟隨",
   "map.view": "地圖檢視",
   "map.viewDrive": "行程",
