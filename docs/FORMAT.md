@@ -64,6 +64,16 @@ card ... auto overwritten and cycle storage". What DvrPlayer V2.37 does with sev
 The recorder's "Mirror_Rec" setting (sub-stream or main stream) is a different thing: a
 second, smaller copy of the video. Where it is stored isn't known.
 
+## Locked recordings (from DvrPlayer's code, not seen on a card)
+
+In storage mode 1, DvrPlayer reads a u32 LE from bytes 81-84 of the master header (as its
+code reads it; byte 80 may be a flag). If the sector it points to starts `Teswell `, that
+sector is a second header with the same layout (recording list at its byte 36 and so on),
+and DvrPlayer lists its recordings in a "LockFile" folder, apart from the main list's
+"UnLockFile". These are presumably recordings the recorder protects from being recorded
+over. On the card seen so far bytes 80-87 are 0, so it has none. DVR Viewer doesn't read
+this area yet.
+
 ## Recording list: 32 bytes per recording
 
 | Bytes | Meaning |
@@ -85,6 +95,21 @@ Recording types (byte 2), as DvrPlayer labels them:
 | 2 | Alarm recording: G-sensor, speed limit or motion |
 | 3 | Power failure: the recording cut short when power was lost |
 | 4, 5 | "Record" |
+
+DvrPlayer's file list adds a letter to each recording's name from the low 4 bits of byte 2
+(read from its code; the manual lists `_P`, `_E` and `_S`):
+
+| Low 4 bits | Suffix |
+|---|---|
+| 0 | `_M` |
+| 1 | none |
+| 2 | `_S` |
+| 3 | `_P` |
+| 7 | `_T` |
+| any other | `_E` |
+
+It also adds `_Fire` when bit 4 (0x10) of byte 2 is set, and `_P` to the newest recording
+(sequence number + 1 = the header's count), which a card removed while recording ends with.
 
 On the card, 1 and 3 were the only values: every drive (98 of 98) ends with a type-3
 recording, and no type-1 recording is followed by a gap. Normal recordings are 4:48 long.
@@ -153,6 +178,8 @@ and write them unchanged into a QuickTime file (`mov.go`), with the A-law audio 
 and for combined videos, the chosen camera's (`dvr/sound.go`).
 
 ## Day index: sector at header byte 28 (*observed*)
+
+DvrPlayer reads the first 96 entries (3 KiB) for its list of days.
 
 32 bytes per day with recordings: sequence number (u16 LE), date (year-1900, month, day),
 the first recording's sequence number (u16 LE, byte 6), its start sector (u32 LE, byte 8)
