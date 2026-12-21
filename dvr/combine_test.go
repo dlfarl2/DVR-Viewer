@@ -3,7 +3,6 @@ package dvr
 import (
 	"context"
 	"os"
-	"os/exec"
 	"testing"
 	"time"
 )
@@ -11,9 +10,7 @@ import (
 // Runs a combined export (3 cameras + map + label) through the job manager.
 // Map tiles may be unreachable in test environments; the map is then drawn without them.
 func TestCombined(t *testing.T) {
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
-		t.Skip("ffmpeg not installed")
-	}
+	needTool(t, "ffmpeg")
 	c, ids := openTestCard(t)
 	out := os.Getenv("DVR_TEST_OUT")
 	if out == "" {

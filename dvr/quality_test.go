@@ -10,9 +10,7 @@ import (
 // Re-encoded exports: the combined video's size options, and single cameras re-encoded to
 // save space, checked with ffprobe.
 func TestQualityAndSize(t *testing.T) {
-	if _, err := exec.LookPath("ffprobe"); err != nil {
-		t.Skip("ffmpeg not installed")
-	}
+	needTool(t, "ffprobe")
 	c, ids := openTestCard(t)
 	m := newJobManager(t.TempDir(), true)
 	run := func(p exportParams) *exportJob {
@@ -79,9 +77,7 @@ func TestQualityAndSize(t *testing.T) {
 
 // One camera with the map in the corner or beside keeps a normal 1920×1080 picture.
 func TestMapCorner(t *testing.T) {
-	if _, err := exec.LookPath("ffprobe"); err != nil {
-		t.Skip("ffmpeg not installed")
-	}
+	needTool(t, "ffprobe")
 	c, ids := openTestCard(t)
 	m := newJobManager(t.TempDir(), true)
 	for pos, want := range map[string]string{"": "1920,1080", "corner": "1920,1080", "beside": "1920,1080"} {

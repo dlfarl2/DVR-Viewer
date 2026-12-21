@@ -44,7 +44,9 @@ hard braking and a stop where one recording ends and the next starts, a DVR log 
 tracking reports (plus one drive that has only reports). It is laid out like a real card
 (`docs/FORMAT.md`) but each 64 KiB packet is made only when read, so it takes no memory
 or disk. The pictures are two short test-pattern clips in `dvr/testdata`, made by
-`dev/make-test-clips.sh` (ffmpeg); the tests that re-encode with ffmpeg skip without it.
+`dev/make-test-clips.sh` (ffmpeg); the tests that re-encode with ffmpeg (and the page checks that need Node.js) skip when
+it isn't installed. `go test -v ./dvr/` lists every skipped test, and each skip says what
+to install to make it run.
 
 The tests name recordings by role (`testIDs` in the same file: A, B and C follow one
 another, D is short, Other is on an earlier day), not by number, so they mean the same on

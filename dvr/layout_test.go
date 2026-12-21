@@ -81,9 +81,7 @@ func TestPlanVideo(t *testing.T) {
 
 // Renders each layout and keeps a frame of each for a look (DVR_TEST_OUT).
 func TestLayoutsRender(t *testing.T) {
-	if _, err := exec.LookPath("ffprobe"); err != nil {
-		t.Skip("ffmpeg not installed")
-	}
+	needTool(t, "ffprobe")
 	c, ids := openTestCard(t)
 	out := os.Getenv("DVR_TEST_OUT")
 	m := newJobManager(t.TempDir(), true)
