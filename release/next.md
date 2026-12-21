@@ -1,17 +1,18 @@
-# 0.1.0
+# 0.2.0
 
-The first public version of DVR Viewer. It plays the recordings on a Teswell vehicle DVR's
-SD card on a Mac, Windows PC, Linux computer or Android phone, and only ever reads the card.
-
-- Recordings grouped into drives, on a calendar; search by place, road, time, stops, speed
-  or driving event.
-- Every camera on its own or side by side in sync, with sound, at ½× to 4×.
-- GPS map of the drive, with the speed on the seek bar, hard braking (from the G-sensor) and
-  sharp turns marked; "no GPS fix" shown where the GPS had none. The map can open in its
-  own window.
-- Routes the DVR logged after their video was recorded over.
-- DVR health: problems the recorder logged, and its log in plain words.
-- Export clips, joined clips or all cameras in one video, with the time, speed and map.
-- Signed automatic updates; nine languages.
-
-Versions before 1.0 are early versions: they work, but things may still change.
+- **Sound per camera.** Each camera's sound is its own: play the one you want (choose when
+  more than one camera has sound), and exports use each camera's own sound or the chosen
+  one. DVR health lists which cameras record sound.
+- **Satellites in use.** The number of satellites the GPS was using shows next to the
+  speed, and in the map window. It turns orange when it is low.
+- **"No GPS fix" is more reliable** at the start and end of a recording, using the
+  satellite count the recorder logged.
+- **Map fixes.** The Drive view now shows the whole drive and no longer stays zoomed in on
+  one recording, including while the card is still being indexed.
+- **Saved places stay correct** when a partial card copy is opened first (a developer
+  tool): older saved data is read again once.
+- **Android:** the viewer keeps clear of the status and navigation bars, camera cutouts and
+  the keyboard.
+- **Guide and wording:** the user guide matches the app (calendar, map views, driving-event
+  sensitivities with their limits), American English throughout, and the open dialog
+  shows only the card and image files.
