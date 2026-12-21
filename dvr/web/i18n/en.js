@@ -113,6 +113,7 @@ I18N.messages.en = {
 
   // Map
   'map.google': 'Open in Google Maps',
+  'map.twoFingers': 'Use two fingers to move the map',
   'map.follow': 'Follow',
   'map.view': 'Map view',
   'map.viewDrive': 'Drive',

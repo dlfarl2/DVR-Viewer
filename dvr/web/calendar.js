@@ -88,10 +88,17 @@ function renderCalendar() {
       b.title = daySummary(day, tot);
     }
     if (day === cal.day) b.classList.add('sel');
-    b.onclick = () => { cal.day = day; renderCalendar(); };
+    b.onclick = () => { cal.day = day; renderCalendar(); revealDay(); };
     grid.append(b);
   }
   renderCalDay();
+}
+
+// On a phone the day's drives can be below the fold of a tall calendar: scroll them into view.
+function revealDay() {
+  if (!isPhoneApp()) return;
+  const top = $('calDay').getBoundingClientRect().top;
+  if (top > window.innerHeight * 0.6) window.scrollBy({ top: top - 72, behavior: 'smooth' });
 }
 
 function daySummary(day, tot) {

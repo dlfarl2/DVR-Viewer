@@ -105,6 +105,7 @@ I18N.messages['pt-BR'] = {
   "play.unpluggedSearch": "O leitor de cartão foi desconectado. Conecte-o de novo e toque em Procurar cartão.",
 
   "map.google": "Abrir no Google Maps",
+  "map.twoFingers": "Use dois dedos para mover o mapa",
   "map.follow": "Seguir",
   "map.view": "Visualização do mapa",
   "map.viewDrive": "Trajeto",

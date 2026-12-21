@@ -105,6 +105,7 @@ I18N.messages.de = {
   "play.unpluggedSearch": "Der Kartenleser wurde getrennt. Schließen Sie ihn wieder an und tippen Sie auf Karte suchen.",
 
   "map.google": "In Google Maps öffnen",
+  "map.twoFingers": "Bewegen Sie die Karte mit zwei Fingern",
   "map.follow": "Folgen",
   "map.view": "Kartenansicht",
   "map.viewDrive": "Fahrt",

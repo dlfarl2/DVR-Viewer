@@ -105,6 +105,7 @@ I18N.messages['zh-Hans'] = {
   "play.unpluggedSearch": "读卡器已拔出。请重新插入，然后点按“查找存储卡”。",
 
   "map.google": "在 Google 地图中打开",
+  "map.twoFingers": "用两根手指移动地图",
   "map.follow": "跟随",
   "map.view": "地图视图",
   "map.viewDrive": "行程",

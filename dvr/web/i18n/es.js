@@ -105,6 +105,7 @@ I18N.messages.es = {
   "play.unpluggedSearch": "Se desconectó el lector de tarjetas. Vuelve a conectarlo y pulsa Buscar tarjeta.",
 
   "map.google": "Abrir en Google Maps",
+  "map.twoFingers": "Usa dos dedos para mover el mapa",
   "map.follow": "Seguir",
   "map.view": "Vista del mapa",
   "map.viewDrive": "Trayecto",
