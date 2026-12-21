@@ -15,9 +15,18 @@ itself. All sector numbers are 512-byte sectors from the start of the card. Valu
 
 ## Master header: sector 20480000
 
+Where the header is: every card seen so far has it at sector 20480000 (about 10.5 GB in).
+DvrPlayer looks in four places, in this order, and uses the first sector whose bytes 0-7
+are `Teswell ` (with a trailing space): sectors **0, 204800 (100 MiB in), 20480000 and
+512000000 (about 262 GB in)**. DVR Viewer tries the same places in the same order. The other
+three are read from DvrPlayer's code and not yet seen on a card or disk; which recorders or
+disk sizes use them isn't known. The sector numbers in the header are absolute (from the
+start of the disk) wherever the header is; DVR Viewer also assumes the recordings come
+after the header.
+
 | Bytes | Meaning |
 |---|---|
-| 0-6 | `Teswell` |
+| 0-6 | `Teswell` (DvrPlayer checks bytes 0-7, `Teswell `) |
 | 511 | Storage mode |
 
 - Mode 1: recording-list sector = u32 LE at byte 36, recording count = u16 LE at byte 44
@@ -32,6 +41,28 @@ Other mode-1 fields (u32 LE sector numbers, *observed*):
 | 28 | Day index (below) |
 | 60 | Log area (below) |
 | 72 | Queued tracking reports (below) |
+
+## More than one disk (from DvrPlayer's code, not seen on a card)
+
+The SD4FH recorders have two card slots ("SD1" and "SD2"); the manual says only "2xSD
+card ... auto overwritten and cycle storage". What DvrPlayer V2.37 does with several disks:
+
+- **Open HDD** scans the computer's physical drives, starting at `\\.\PhysicalDrive1`
+  (setting `HDD_StartID` in its configuration file, 1 or 2, so the system disk 0 is skipped)
+  and going up to drive 8, and keeps up to **four** disks that have a Teswell header.
+- Each disk gets its own slot: its own drive handle, header position, storage mode and copy
+  of the header, and its recordings are read from that disk alone.
+- The file list shows each disk as its own branch, "Mobile DVR_1" to "Mobile DVR_4", each
+  with its own "UnLockFile" and "LockFile" folders and days under them. The list is cleared
+  once when the scan starts; the disks' recordings are never merged into one list.
+- Nothing in it compares recordings across disks (no matching of times or sequence
+  numbers) and there is no "mirror" wording. So DvrPlayer shows two cards side by side as
+  two separate sets of recordings, whether the recorder mirrors them or fills one after the
+  other; which it does is not known. DVR Viewer opens one card at a time, which matches
+  one branch of DvrPlayer's list.
+
+The recorder's "Mirror_Rec" setting (sub-stream or main stream) is a different thing: a
+second, smaller copy of the video. Where it is stored isn't known.
 
 ## Recording list: 32 bytes per recording
 

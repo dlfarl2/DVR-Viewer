@@ -3,7 +3,7 @@ package dvr
 // Reader for Teswell-format MDVR SD cards (as used by DvrPlayer V2.37).
 //
 // Layout (all sector numbers are 512-byte sectors from the start of the card):
-//   - Master header at sector 20480000. Bytes 0-6 = "Teswell".
+//   - Master header, usually at sector 20480000 (see headerSectors). Bytes 0-6 = "Teswell".
 //     Byte 511 = storage mode. Mode 1: file-table sector = u32 @36, file count = u16 @44.
 //     Mode 2: file-table sector = u32 @64, file count = u16 @80.
 //   - File table: one 32-byte entry per recording.
@@ -29,7 +29,6 @@ import (
 
 const (
 	sectorSize    = 512
-	headerSector  = 20480000
 	packetSize    = 64 * 1024
 	packetSectors = packetSize / sectorSize
 	packetHdrLen  = 64
@@ -37,6 +36,31 @@ const (
 )
 
 var errNotTeswell = errors.New("no Teswell DVR data found on this source")
+
+// headerSectors are where a master header can be, tried in this order as the vendor's
+// DvrPlayer does: the first one that starts "Teswell" is used. SD cards seen so far have
+// it at 20480000; the others are read from DvrPlayer and not yet seen on a card.
+var headerSectors = []uint64{0, 204800, 20480000, 512000000}
+
+// findHeader finds the master header on a disk and returns its sector and contents.
+// Positions past the end of the disk or that can't be read are skipped.
+func findHeader(f io.ReaderAt) (uint64, []byte, error) {
+	var firstErr error
+	for _, s := range headerSectors {
+		buf := make([]byte, sectorSize)
+		n, err := f.ReadAt(buf, int64(s)*sectorSize)
+		if n == len(buf) && string(buf[:7]) == "Teswell" {
+			return s, buf, nil
+		}
+		if err != nil && n < len(buf) && firstErr == nil && s == 20480000 {
+			firstErr = err // the usual place couldn't be read: say why
+		}
+	}
+	if firstErr != nil {
+		return 0, nil, firstErr
+	}
+	return 0, nil, errNotTeswell
+}
 
 type Recording struct {
 	ID          int       `json:"id"`
@@ -65,6 +89,7 @@ type Card struct {
 	Recordings []*Recording
 	byID       map[int]*Recording
 	header     []byte // the master header sector (storage mode 1 holds the log and report pointers)
+	hdrSector  uint64 // where the master header was found (see headerSectors)
 }
 
 func OpenCard(path string) (*Card, error) {
@@ -121,22 +146,22 @@ func HasTeswellHeader(path string) (bool, error) {
 
 // IsTeswell reports whether an opened disk holds a Teswell DVR card.
 func IsTeswell(f io.ReaderAt) (bool, error) {
-	buf := make([]byte, sectorSize)
-	if _, err := f.ReadAt(buf, headerSector*sectorSize); err != nil {
-		return false, err
+	_, _, err := findHeader(f)
+	if errors.Is(err, errNotTeswell) {
+		return false, nil
 	}
-	return string(buf[:7]) == "Teswell", nil
+	return err == nil, err
 }
 
 func (c *Card) loadIndex() error {
-	h, err := c.readSectors(headerSector, 1)
+	hs, h, err := findHeader(c.f)
+	if errors.Is(err, errNotTeswell) {
+		return err
+	}
 	if err != nil {
 		return fmt.Errorf("could not read the DVR header: %w", err)
 	}
-	if string(h[:7]) != "Teswell" {
-		return errNotTeswell
-	}
-	c.header = h
+	c.hdrSector, c.header = hs, h
 	var tableSector uint32
 	var count int
 	switch h[511] {
@@ -187,7 +212,7 @@ func (c *Card) loadIndex() error {
 		}
 		start := binary.LittleEndian.Uint32(e[12:])
 		end := binary.LittleEndian.Uint32(e[16:])
-		if start <= headerSector || (end != 0 && end < start) {
+		if uint64(start) <= c.hdrSector || (end != 0 && end < start) {
 			continue
 		}
 		if i < count {

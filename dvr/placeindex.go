@@ -202,7 +202,7 @@ func recKey(r *Recording) string {
 // the vehicle label, so the same card is recognised however it was opened.
 func cardKey(c *Card) string {
 	h := sha256.New()
-	if b, err := c.readSectors(headerSector, 1); err == nil {
+	if b := c.header; len(b) >= 20 {
 		h.Write(b[:20])
 	}
 	labels := map[string]int{}

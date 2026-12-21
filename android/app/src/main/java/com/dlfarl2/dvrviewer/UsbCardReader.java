@@ -26,7 +26,8 @@ final class UsbCardReader implements mobile.Device {
     private static final String TAG = "DvrUsb";
     private static final int TIMEOUT_MS = 5000;
     private static final int SECTOR = 512;
-    private static final long HEADER_SECTOR = 20480000L; // Teswell master header
+    /** Where a Teswell master header can be, in the vendor player's order (see dvr/card.go). */
+    private static final long[] HEADER_SECTORS = {0L, 204800L, 20480000L, 512000000L};
 
     final UsbDevice device;
     private final UsbDeviceConnection conn;
@@ -112,10 +113,18 @@ final class UsbCardReader implements mobile.Device {
                 inquiry();
                 waitReady();
                 sectorCount = readCapacity();
-                byte[] h = read(HEADER_SECTOR, 1);
-                if (h.length >= 7 && new String(h, 0, 7, "US-ASCII").equals("Teswell")) {
-                    Log.i(TAG, "DVR card found on LUN " + l);
-                    return;
+                for (long hs : HEADER_SECTORS) {
+                    if (sectorCount > 0 && hs >= sectorCount) continue;
+                    byte[] h;
+                    try {
+                        h = read(hs, 1);
+                    } catch (ScsiFailed e) {
+                        continue; // that sector can't be read on this card: try the next place
+                    }
+                    if (h.length >= 7 && new String(h, 0, 7, "US-ASCII").equals("Teswell")) {
+                        Log.i(TAG, "DVR card found on LUN " + l + " (header at sector " + hs + ")");
+                        return;
+                    }
                 }
             } catch (IOException e) {
                 Log.w(TAG, "LUN " + l + ": " + e.getMessage());
