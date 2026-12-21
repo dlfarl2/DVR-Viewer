@@ -168,6 +168,11 @@ GPS without a fix (*observed*): the DVR keeps writing the last position, unchang
 speed of 0 (for minutes after starting, sometimes) and marks it valid; nothing in the header
 tells it apart. After stopping or losing the fix it can also repeat the last speed for a
 few seconds while the position stays put, then write 0. See `dvr/nofix.go`.
+
+The speed (byte 34) lags the position badly around stops (*observed*): at brief stops at
+lights it kept reading 40-63 km/h, falling by about 1 km/h a second, for 12-15 s while the
+position moved under 1 m a second (the GPS had a fix, 13 satellites in the location log),
+and it read low again as the vehicle pulled away. The positions are the better guide there.
  Observed streams: 1920x1080 or 1280x720 per camera, at the frame rate set
 on the recorder. Sound rides in the packets of the camera whose connection it came in
 through (the recorder has an independent audio input per camera, usually a camera's own

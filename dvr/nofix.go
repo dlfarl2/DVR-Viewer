@@ -21,10 +21,14 @@ package dvr
 // fix means a real stop. Only when no report falls inside it are the drive's neighbouring
 // recordings read.
 //
-// The speed can go stale too: after the vehicle stops (or as the fix is lost) the DVR keeps
-// writing the last speed for a few seconds while the position stays put, then drops it to
-// 0. A stretch of noFixStale seconds or more where the vehicle covers under a quarter of the
-// distance its speed says (and the speed is worth counting) is left out as well.
+// The speed can go stale too: the DVR's speed lags the position, and after the vehicle
+// stops (or as the fix is lost) it keeps writing a speed for several seconds while the
+// position hardly moves, then drops it to 0. In a stretch of noFixStale seconds or more
+// where the vehicle covers under a quarter of the distance its speed says (and the speed is
+// worth counting), the speed is worked out from the positions instead (staleSpeeds): the
+// GPS still has a fix, as at a brief stop at a light. Only when the position doesn't move at
+// all in such a stretch is it left out as a lost fix, unless the location log says the GPS
+// had one then (the vehicle standing still).
 
 import (
 	"math"
@@ -138,19 +142,63 @@ func noFix(pts []fixPos, before, after []fixPos, log fixVerdict) []bool {
 		}
 		i = j + 1
 	}
+	for _, st := range staleRuns(pts) {
+		i, j := st[0], st[1]
+		if !frozenRun(pts, i-1, j) || (log != nil && log(pts[i].T, pts[j-1].T) == 1) {
+			continue // moving a little, or standing with a fix: its speed is fixed by staleSpeeds
+		}
+		for k := i; k < j; k++ {
+			drop[k] = true
+		}
+	}
+	return drop
+}
+
+// staleRuns gives the stretches [i, j) of pts where the speed is stale (see above).
+func staleRuns(pts []fixPos) [][2]int {
+	var out [][2]int
 	for i := 1; i < len(pts); {
 		j := i
 		for j < len(pts) && stale(pts[j-1], pts[j]) {
 			j++
 		}
 		if j-i >= noFixStale {
-			for k := i; k < j; k++ {
-				drop[k] = true
-			}
+			out = append(out, [2]int{i, j})
 		}
 		i = max(j, i+1)
 	}
-	return drop
+	return out
+}
+
+// frozenRun: pts[i:j] are all at one position.
+func frozenRun(pts []fixPos, i, j int) bool {
+	for k := i + 1; k < j; k++ {
+		if pts[k].Lat != pts[i].Lat || pts[k].Lon != pts[i].Lon {
+			return false
+		}
+	}
+	return true
+}
+
+// staleSpeeds gives, for each of pts, the speed worked out from the positions where the
+// DVR's speed is stale (km/h, over the seconds either side, as the DVR now and then writes
+// one position twice), or -1 to keep the DVR's.
+func staleSpeeds(pts []fixPos) []int {
+	out := make([]int, len(pts))
+	for k := range out {
+		out[k] = -1
+	}
+	for _, st := range staleRuns(pts) {
+		for k := st[0]; k < st[1]; k++ {
+			a, b := pts[max(0, k-1)], pts[min(len(pts)-1, k+1)]
+			if dt := b.T - a.T; dt > 0 {
+				out[k] = int(math.Round(metres(a, b) / float64(dt) * 3.6))
+			} else {
+				out[k] = 0
+			}
+		}
+	}
+	return out
 }
 
 // dropNoFix leaves r's frozen stretches out of pts.
@@ -187,9 +235,13 @@ func (s *Server) dropNoFix(c *Card, r *Recording, pts []TrackPoint) []TrackPoint
 		}
 	}
 	drop := noFix(fp, before, after, log)
+	speed := staleSpeeds(fp)
 	out := pts[:0:0]
 	for i, p := range pts {
 		if !drop[i] {
+			if speed[i] >= 0 {
+				p.Speed = speed[i]
+			}
 			out = append(out, p)
 		}
 	}
@@ -298,9 +350,13 @@ func (r *idxRec) dropNoFix() {
 		fp[k] = fixPos{T: t, Lat: lat, Lon: lon, Kmh: kmh}
 	}
 	drop := noFix(fp, nil, nil, nil)
+	speed := staleSpeeds(fp)
 	p := r.P[:0]
 	for k := 0; k < n; k++ {
 		if !drop[k] {
+			if speed[k] >= 0 {
+				r.P[k*idxW+3] = int32(speed[k])
+			}
 			p = append(p, r.P[k*idxW:k*idxW+idxW]...)
 		}
 	}

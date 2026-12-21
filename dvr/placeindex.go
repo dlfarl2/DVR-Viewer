@@ -31,7 +31,7 @@ import (
 
 const (
 	indexStride  = 8 // packets between samples: about one position a second (driving events need it)
-	indexVersion = 4 // 2: one a second, with heading; 3: with the G-sensor; 4: one saved by a partial card copy, with empty entries, is read again
+	indexVersion = 5 // 2: one a second, with heading; 3: with the G-sensor; 4: one saved by a partial card copy, with empty entries, is read again; 5: positions with a stale speed are kept, with the speed from the positions
 	idxW         = 8 // values per position
 )
 

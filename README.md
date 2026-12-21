@@ -231,7 +231,10 @@ a measurement: very short jolts (a pothole, say) don't show.
 
 Where the GPS had no fix (often for the first few minutes after the vehicle starts) the DVR
 still writes a position, the last one it had, with a speed of 0. DVR Viewer leaves those
-out and shows **no GPS fix** instead of a speed; the speed curve has a gap there.
+out and shows **no GPS fix** instead of a speed; the speed curve has a gap there. The DVR's
+speed also lags at stops: it can keep showing 40 km/h or more for 10 seconds or so after the
+vehicle has stopped at a light. There DVR Viewer works the speed out from the positions
+instead.
 
 Next to the speed, the satellite icon shows how many GPS satellites were in use. It's
 orange below 5, when the fix is easily lost, and 0 means no fix. The count comes from the
