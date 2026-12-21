@@ -179,11 +179,10 @@ and for combined videos, the chosen camera's (`dvr/sound.go`).
 
 ## Day index: sector at header byte 28 (*observed*)
 
-DvrPlayer reads the first 96 entries (3 KiB) for its list of days.
-
 32 bytes per day with recordings: sequence number (u16 LE), date (year-1900, month, day),
 the first recording's sequence number (u16 LE, byte 6), its start sector (u32 LE, byte 8)
 and the vehicle label (bytes 15-30).
+DvrPlayer reads the first 96 entries (3 KiB) for its list of days.
 
 ## Log: area at header byte 60
 
