@@ -62,7 +62,9 @@ exported as ordinary video files.
 DVR Viewer reads cards written by Teswell MDVRs that store video in Teswell's own format.
 On a computer, such a card shows a small FAT32 partition (often called "NO NAME") and the
 rest of the card appears empty or unallocated. The recordings are stored in that area.
-Cards with up to 4 cameras (H.264 video), sound and GPS are supported.
+Cards with up to 4 cameras (H.264 video), sound and GPS are supported. Recordings the DVR
+has locked so they aren't recorded over (for example an alarm's video, if the DVR is set to
+lock it) are listed with the others.
 
 If your card isn't recognized, please [report it](#reporting-a-problem).
 

@@ -70,9 +70,10 @@ In storage mode 1, DvrPlayer reads a u32 LE from bytes 81-84 of the master heade
 code reads it; byte 80 may be a flag). If the sector it points to starts `Teswell `, that
 sector is a second header with the same layout (recording list at its byte 36 and so on),
 and DvrPlayer lists its recordings in a "LockFile" folder, apart from the main list's
-"UnLockFile". These are presumably recordings the recorder protects from being recorded
-over. On the card seen so far bytes 80-87 are 0, so it has none. DVR Viewer doesn't read
-this area yet.
+"UnLockFile". These are the recordings the recorder keeps from being recorded over: its
+manual's alarm settings have a "Lock" option ("Won't cover this alarm video"). On the card
+seen so far bytes 80-87 are 0, so it has none. DVR Viewer lists them with the other
+recordings (ones in both lists once), marked as locked.
 
 ## Recording list: 32 bytes per recording
 
@@ -155,6 +156,13 @@ the GPS speed fell within a few seconds 88% of the time. Byte 53 reads far lower
 GPS's sideways estimate (about 0.16 g where the GPS says 0.4 g or more) but is steady on
 straight roads (sd 0.02 g), and reads negative in right turns. The offsets depend on how
 the recorder is mounted and the road's slope: take the median while driving as zero.
+
+*Checked again over a whole card* (about 36 hours of driving, 4-second windows against the
+GPS speed): byte 52 reads about 1.4 times the GPS's deceleration when slowing and about half
+the GPS's acceleration when speeding up. Where it shows braking of 0.35-0.45 g for 2
+seconds, the GPS speed usually falls at only 0.1-0.25 g (median 0.16 g). It is read once a
+second here, and at highway speed it varies by several steps from one packet to the next
+(vibration). So it shows when braking happens, but overstates how hard.
 
 GPS without a fix (*observed*): the DVR keeps writing the last position, unchanged, with a
 speed of 0 (for minutes after starting, sometimes) and marks it valid; nothing in the header
