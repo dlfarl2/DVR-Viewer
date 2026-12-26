@@ -104,8 +104,9 @@ func TestPlaceIndexSaveAndReload(t *testing.T) {
 	if s := waitIndexed(t, z); s.Done != s.Total || s.Points != st.Points {
 		t.Fatalf("after re-index %+v", s)
 	}
-	if clearIndexDir(dir) != nil || indexDirSize(dir) != 0 {
-		t.Fatal("clearing failed")
+	z.stop() // waits for its save, which Windows won't let anyone delete halfway
+	if err := clearIndexDir(dir); err != nil || indexDirSize(dir) != 0 {
+		t.Fatalf("clearing failed: %v, %d bytes left", err, indexDirSize(dir))
 	}
 }
 

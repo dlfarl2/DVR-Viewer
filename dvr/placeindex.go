@@ -348,7 +348,7 @@ func (x *placeIndex) run(ctx context.Context, done chan struct{}) {
 	defer close(done)
 	defer func() {
 		x.mu.Lock()
-		x.running, x.cancel = false, nil
+		x.running = false // cancel and done stay, so stop also waits for the save below
 		x.mu.Unlock()
 		x.save()
 	}()

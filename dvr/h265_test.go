@@ -110,24 +110,35 @@ func TestH265SPS(t *testing.T) {
 	}
 }
 
-// The viewer's own size reader (app.js) agrees.
-func TestH265SizeInViewer(t *testing.T) {
-	node := needTool(t, "node")
+// appFunction returns the source of one top-level function of the viewer's app.js.
+func appFunction(t *testing.T, name string) string {
+	t.Helper()
 	src, err := os.ReadFile("web/app.js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	i := bytes.Index(src, []byte("function h265Size("))
+	js := strings.ReplaceAll(string(src), "\r\n", "\n") // as Windows checks it out
+	i := strings.Index(js, "function "+name+"(")
 	if i < 0 {
-		t.Fatal("h265Size not found")
+		t.Fatalf("%s not found in app.js", name)
 	}
-	fn := src[i : i+bytes.Index(src[i:], []byte("\n}\n"))+3]
+	n := strings.Index(js[i:], "\n}\n")
+	if n < 0 {
+		t.Fatalf("the end of %s not found in app.js", name)
+	}
+	return js[i : i+n+3]
+}
+
+// The viewer's own size reader (app.js) agrees.
+func TestH265SizeInViewer(t *testing.T) {
+	node := needTool(t, "node")
+	fn := appFunction(t, "h265Size")
 	for _, layers := range []int{1, 3} {
 		var nums []string
 		for _, b := range h265TestSPS(1280, 720, layers, layers-1) {
 			nums = append(nums, itoa(int(b)))
 		}
-		out, err := exec.Command(node, "-e", string(fn)+"const z=h265Size(new Uint8Array(["+strings.Join(nums, ",")+"]));console.log(z.w,z.h,z.chroma)").CombinedOutput()
+		out, err := exec.Command(node, "-e", fn+"const z=h265Size(new Uint8Array(["+strings.Join(nums, ",")+"]));console.log(z.w,z.h,z.chroma)").CombinedOutput()
 		if got := strings.TrimSpace(string(out)); err != nil || got != "1280 720 1" {
 			t.Errorf("%d layers: %s %v", layers, got, err)
 		}
@@ -138,16 +149,8 @@ func TestH265SizeInViewer(t *testing.T) {
 // the player gives the frames must stay within a frame's rounding of the real time.
 func TestFrameTimesInViewer(t *testing.T) {
 	node := needTool(t, "node")
-	src, err := os.ReadFile("web/app.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	i := bytes.Index(src, []byte("function feedVideo("))
-	if i < 0 {
-		t.Fatal("feedVideo not found")
-	}
-	fn := src[i : i+bytes.Index(src[i:], []byte("\n}\n"))+3]
-	js := string(fn) + `
+	fn := appFunction(t, "feedVideo")
+	js := fn + `
 for (let fps = 1; fps <= 30; fps++) {
   const tr = { kfCounter: 0, frameDuration: Math.floor(1000 / fps) };
   let total = 0, worst = 0;
