@@ -997,8 +997,47 @@ function openPlayer(p, fps, codec) {
   const open = new Promise((res) => {
     p.jm = new JMuxer({ node: p.video, mode: 'video', videoCodec: codec === 'H.265' ? 'H265' : 'H264', fps, flushingTime: 100, clearBuffer: true, debug: !!window.__dbg, onReady: () => res() });
   });
+  if (codec === 'H.265') fixH265Size(p.jm);
   p.ready = Promise.race([open, sleep(5000)]);
   p.fps = fps; p.fed = 0; // fed: milliseconds of video given to the player so far
+}
+
+// The picture size and color format in an H.265 SPS (its bytes, with the 2-byte NAL header).
+function h265Size(nal) {
+  const b = []; // without the "emulation prevention" 3s
+  for (let i = 2, zeros = 0; i < nal.length; i++) {
+    if (zeros >= 2 && nal[i] === 3) { zeros = 0; continue; }
+    zeros = nal[i] ? 0 : zeros + 1; b.push(nal[i]);
+  }
+  let pos = 0;
+  const bit = () => ((b[pos >> 3] || 0) >> (7 - (pos++ & 7))) & 1;
+  const bits = (n) => { let v = 0; while (n--) v = v * 2 + bit(); return v; };
+  const ue = () => { let n = 0; while (n < 32 && !bit()) n++; return 2 ** n - 1 + bits(n); };
+  bits(4); const layers = bits(3); bits(1);
+  pos += 96; // general profile, tier and level
+  const sub = [];
+  for (let i = 0; i < layers; i++) sub.push([bit(), bit()]);
+  if (layers) pos += 2 * (8 - layers);
+  for (const [profile, level] of sub) pos += (profile ? 88 : 0) + (level ? 8 : 0);
+  ue(); const chroma = ue(); if (chroma === 3) bit();
+  let w = ue(), h = ue();
+  if (bit()) { const x = chroma === 1 || chroma === 2 ? 2 : 1, y = chroma === 1 ? 2 : 1; w -= x * (ue() + ue()); h -= y * (ue() + ue()); }
+  return { w, h, chroma };
+}
+
+// JMuxer misreads the size when the SPS describes temporal layers, as the DVR's do (it
+// makes 1920x1080 into 63x16, and Safari then shows a corner of the picture): correct it.
+function fixH265Size(jm) {
+  const tr = jm.remuxController && jm.remuxController.tracks.video;
+  if (!tr || !tr.parseSPS) return;
+  const parse = tr.parseSPS;
+  tr.parseSPS = function (nal) {
+    parse.call(this, nal);
+    const z = h265Size(nal);
+    if (z.w < 16 || z.h < 16 || z.w > 8192 || z.h > 8192) return;
+    this.mp4track.width = z.w; this.mp4track.height = z.h;
+    this.mp4track.hvcC.chroma_format_idc = z.chroma;
+  };
 }
 
 // JMuxer gives every frame a whole number of milliseconds: at 30 frames a second that is 33
