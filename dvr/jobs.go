@@ -425,6 +425,9 @@ func (m *jobManager) run(ctx context.Context, c *Card, j *exportJob, segs []jobS
 				args = append(args, passthroughTiming(m.ffmpeg)...)
 			} else {
 				args = append(args, "-c:v", "copy")
+				if res[cam].Codec == codecH265 {
+					args = append(args, "-tag:v", "hvc1") // the name Apple's players need
+				}
 			}
 			if p.Audio && p.Format == "mp4" {
 				args = append(args, "-c:a", "aac", "-b:a", "64k")

@@ -62,7 +62,10 @@ exported as ordinary video files.
 DVR Viewer reads cards written by Teswell MDVRs that store video in Teswell's own format.
 On a computer, such a card shows a small FAT32 partition (often called "NO NAME") and the
 rest of the card appears empty or unallocated. The recordings are stored in that area.
-Cards with up to 4 cameras (H.264 video), sound and GPS are supported.
+Cards with up to 4 cameras, sound and GPS are supported, with H.264 or H.265 video (the
+DVR's **Code Fmt** setting). H.265 plays where the computer or phone has a decoder for it:
+Macs do, most phones and many Windows PCs do, Linux is less certain. Where it can't play,
+DVR Viewer says so.
 
 If your card isn't recognized, please [report it](#reporting-a-problem).
 
@@ -271,7 +274,8 @@ or 64×. Search finds places in these routes too.
 
 **DVR health** (the pulse button at the top) shows what the DVR itself recorded:
 
-- **Problems:** for example a camera with no video signal, a low-voltage alarm (often the
+- **Problems:** for example a camera with no video signal, a GPS antenna that isn't
+  connected, a low-voltage alarm (often the
   DVR's low-voltage setting is simply too high), a storage fault (usually an empty second
   card slot) or a cellular (4G) module that never connects. Serious entries in the DVR's log get a
   card of their own too: storage failures, system errors, the DVR restarting itself, alarm
@@ -458,6 +462,11 @@ choose a **Quality** (High ≈ 80%, Standard ≈ half, Low ≈ a third of the no
 **Size** (original, or 720p for even smaller files). Re-encoding takes about as long as
 the clip, or longer, and loses some detail.
 
+Clips of H.265 recordings are H.265 too, which some older devices and programs can't open.
+**Save space**, or putting the cameras side by side, makes H.264 video that plays almost
+anywhere. Recordings made before and after the DVR's **Code Fmt** setting was changed can't
+be joined into one file per camera; export them separately.
+
 ### File types and ffmpeg
 
 - **.mov** (QuickTime) is always available. It plays in QuickTime Player, VLC and Windows'
@@ -530,6 +539,9 @@ The viewer inside the app is only reachable from your own computer.
 - **No map background:** check the internet connection, or try another map layer.
 - **The window is blank on Linux:** start it from a terminal with
   `WEBKIT_DISABLE_COMPOSITING_MODE=1 dvr-viewer`.
+- **"This recording is H.265 video, which this device can't play":** export a clip with
+  **Save space (re-encode)** checked (needs ffmpeg), open the card on another device, or set
+  the DVR's **Code Fmt** to H.264 for new recordings.
 - **.mp4 isn't offered:** install ffmpeg (above) and restart DVR Viewer.
 - **Log file**, useful when reporting a problem:
   - Mac: `~/Library/Caches/DVR Viewer/dvrviewer.log`

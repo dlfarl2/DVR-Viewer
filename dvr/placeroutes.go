@@ -22,6 +22,7 @@ func (s *Server) index() *placeIndex {
 		s.idx = newPlaceIndex(s.card, s.idxDir, &s.act)
 		c := s.card
 		s.idx.extra = func() []*idxRec { return s.routeRecsFor(c) }
+		s.idx.fixLog = s.fixLog
 	}
 	return s.idx
 }

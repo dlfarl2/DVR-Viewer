@@ -64,6 +64,7 @@ func (c *Card) Export(ctx context.Context, req ExportRequest, w io.WriteSeeker, 
 
 // CameraExport describes one camera's file written by exportCameras.
 type CameraExport struct {
+	Codec  string // codecH264 or codecH265
 	Frames int
 	FPS    int
 	// Start is when the camera's first frame was recorded, in seconds after the requested
@@ -76,6 +77,9 @@ type CameraExport struct {
 
 // timeRange is a span of recorder time to export.
 type timeRange struct{ From, To time.Time }
+
+// errMixedCodecs: the recorder's video format was changed between the recordings chosen.
+var errMixedCodecs = errors.New("some of these recordings are H.264 video and some H.265: export them separately")
 
 // exportCameras writes several cameras' video in one pass over the card, one QuickTime file
 // per camera. Several time ranges are joined one after another. Each file also gets sound
@@ -178,13 +182,17 @@ func (c *Card) exportCameras(ctx context.Context, segs []timeRange, cams []int, 
 				if cs := st[p.camera]; cs != nil {
 					v := p.video
 					if !cs.started {
-						if s, codec := findKey(v); s >= 0 && codec == codecH264 {
+						if s, codec := findKey(v); s >= 0 {
 							v = v[s:]
 							cs.started = true
+							cs.asm.codec = codec
+							if cs.mw != nil && cs.mw.codec != codec {
+								return nil, errMixedCodecs // one file holds one format
+							}
 							if cs.mw == nil {
 								cs.fps = p.fps
 								cs.firstIdx, cs.firstTime = pi, p.time
-								mw, err := newMovWriter(out[p.camera], cs.fps, snd.On, from)
+								mw, err := newMovWriter(out[p.camera], codec, cs.fps, snd.On, from)
 								if err != nil {
 									return nil, err
 								}
@@ -255,7 +263,7 @@ func (c *Card) exportCameras(ctx context.Context, segs []timeRange, cams []int, 
 		if ss := secs[cs.firstTime.Unix()]; ss != nil && ss.count > 0 {
 			start += float64(cs.firstIdx-ss.first) / float64(ss.count)
 		}
-		res[cam] = &CameraExport{Frames: cs.mw.Frames(), FPS: cs.fps, Start: start, Segments: cs.segs}
+		res[cam] = &CameraExport{Frames: cs.mw.Frames(), FPS: cs.fps, Codec: cs.mw.codec, Start: start, Segments: cs.segs}
 	}
 	return res, nil
 }

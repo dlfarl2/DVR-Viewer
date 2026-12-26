@@ -27,7 +27,7 @@ const (
 	packetHdrLen  = 64
 )
 
-//go:embed testdata/cam1080.h264 testdata/cam720.h264
+//go:embed testdata/cam1080.h264 testdata/cam720.h264 testdata/cam1080.h265
 var synthClipFS embed.FS
 
 const (
@@ -140,9 +140,8 @@ func synth() *synthCard {
 	return synthC
 }
 
-func splitGOPs(b []byte) [][]byte {
+func splitGOPs(b, sps []byte) [][]byte {
 	var out [][]byte
-	sps := []byte{0, 0, 0, 1, 0x67}
 	var at []int
 	for i := 0; i+len(sps) <= len(b); i++ {
 		if bytes.Equal(b[i:i+len(sps)], sps) {
@@ -189,7 +188,7 @@ func buildSynth() *synthCard {
 		if err != nil {
 			panic(err)
 		}
-		c.gops[i] = splitGOPs(b)
+		c.gops[i] = splitGOPs(b, []byte{0, 0, 0, 1, 0x67})
 	}
 	c.tone = make([]byte, 320)
 	for i := range c.tone {
@@ -454,6 +453,26 @@ type Disk struct{ c *synthCard }
 
 // New returns the made-up card. It is read-only, so every caller can have its own Disk.
 func New() Disk { return Disk{synth()} }
+
+var (
+	h265Once sync.Once
+	h265C    *synthCard
+)
+
+// NewH265 is the same card with the recorder set to H.265, except for camera 2, which is
+// still H.264 (the format is set for each camera).
+func NewH265() Disk {
+	h265Once.Do(func() {
+		c := *synth()
+		b, err := synthClipFS.ReadFile("testdata/cam1080.h265")
+		if err != nil {
+			panic(err)
+		}
+		c.gops[0] = splitGOPs(b, []byte{0, 0, 0, 1, 0x40, 0x01})
+		h265C = &c
+	})
+	return Disk{h265C}
+}
 
 // Sectors is the card's size in 512-byte sectors.
 func (d Disk) Sectors() int64 { return d.c.size / sectorSize }

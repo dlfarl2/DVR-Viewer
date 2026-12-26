@@ -56,6 +56,7 @@ const ERRORS = [
   [/^end time must look like/, 'err.endForm'],
   [/^no video frames in the selected range$/, 'err.noFrames'],
   [/^no such recording$/, 'err.noSuchRec'],
+  [/^some of these recordings are H\.264 video and some H\.265/, 'err.mixedCodecs'],
   [/^no video for this camera at that point$/, 'err.noVideoPoint'],
   [/^permission denied opening (?<path>.*?)\. (?<hint>.*)$/s, 'err.permission'],
   [/^couldn't check for updates: (?<msg>.*)$/s, 'err.updCheck'],

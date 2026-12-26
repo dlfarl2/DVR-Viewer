@@ -4,7 +4,6 @@ package dvr
 // video, and the DVR health panel.
 
 import (
-	"bytes"
 	"context"
 	"net/http"
 	"sort"
@@ -95,9 +94,7 @@ func (c *Card) VideoFacts() videoFacts {
 			}
 			if j, codec := findKey(p.video); j >= 0 {
 				cf := CameraFacts{Camera: p.camera, Codec: codec}
-				if codec == codecH264 {
-					cf.Width, cf.Height, _ = spsSize(p.video[j+bytes.IndexByte(p.video[j:], 0x67):])
-				}
+				cf.Width, cf.Height = pictureSize(codec, p.video[j:])
 				f.Cameras, seen[p.camera] = append(f.Cameras, cf), true
 			}
 		}

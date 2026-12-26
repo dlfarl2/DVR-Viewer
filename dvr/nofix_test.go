@@ -133,3 +133,36 @@ func TestNoFixFromLog(t *testing.T) {
 		t.Errorf("middle stretch: %d dropped, want 10", count(d))
 	}
 }
+
+// No report during a recording, but the ones either side say the GPS had no fix, as with
+// no antenna connected and a recording a few seconds long.
+func TestNoFixBetweenReports(t *testing.T) {
+	bad, good := func(t int64) jtPoint { return jtPoint{T: t} }, func(t int64) jtPoint { return jtPoint{T: t, Status: 2, Sats: 8} }
+	for _, tc := range []struct {
+		name string
+		log  []jtPoint
+		want int
+	}{
+		{"none on both sides", []jtPoint{bad(990), bad(1070)}, 0},
+		{"none before, nothing after", []jtPoint{bad(990)}, 0},
+		{"a fix after", []jtPoint{bad(990), good(1070)}, -1},
+		{"a fix before", []jtPoint{good(990), bad(1070)}, -1},
+		{"too far away", []jtPoint{bad(500), bad(2000)}, -1},
+		{"far before, none after", []jtPoint{good(500), bad(1070)}, 0},
+		{"no reports", nil, -1},
+	} {
+		if v := satVerdict(tc.log, 1000, 1009); v != tc.want {
+			t.Errorf("%s: %d, want %d", tc.name, v, tc.want)
+		}
+	}
+	log := func(from, to int64) int { return satVerdict([]jtPoint{bad(990), bad(1070)}, from, to) }
+	if !wholeNoFix(frozen(1000, 2, 40.1, -105.1), log) {
+		t.Error("two seconds with no fix weren't recognized")
+	}
+	if wholeNoFix(driving(1000, 9, 40.1, -105.1, 30), log) {
+		t.Error("driving taken for no fix")
+	}
+	if wholeNoFix(frozen(1000, 9, 40.1, -105.1), nil) {
+		t.Error("no log, but taken for no fix")
+	}
+}
