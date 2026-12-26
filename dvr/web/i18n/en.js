@@ -288,6 +288,8 @@ I18N.messages.en = {
   'exp.resReencFiles': 'Re-encoded .mp4 files',
   'exp.resReencTag': 're-encoded',
   'exp.whyCopied': 'Each camera is copied exactly as recorded.',
+  'exp.resSmaller': 'Smaller files',
+  'exp.whySmaller': 'Each camera is re-encoded to save space.',
   'exp.whySideAll': 'The cameras are side by side and the date, time, speed and map are drawn in, so the video is re-encoded.',
   'exp.whySideTs': 'The cameras are side by side and the date, time and speed are drawn in, so the video is re-encoded.',
   'exp.whySideMap': 'The cameras are side by side and the map is drawn in, so the video is re-encoded.',

@@ -274,6 +274,8 @@ I18N.messages['zh-Hans'] = {
   "exp.resReencFiles": "重新编码的 .mp4 文件",
   "exp.resReencTag": "重新编码",
   "exp.whyCopied": "每个摄像头都按录制原样复制。",
+  "exp.resSmaller": "较小的文件",
+  "exp.whySmaller": "每个摄像头都会重新编码以节省空间。",
   "exp.whySideAll": "摄像头并排显示，并绘入日期、时间、速度和地图，因此视频需要重新编码。",
   "exp.whySideTs": "摄像头并排显示，并绘入日期、时间和速度，因此视频需要重新编码。",
   "exp.whySideMap": "摄像头并排显示，并绘入地图，因此视频需要重新编码。",

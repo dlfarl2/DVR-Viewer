@@ -274,6 +274,8 @@ I18N.messages.ja = {
   "exp.resReencFiles": "再エンコードした .mp4 ファイル",
   "exp.resReencTag": "再エンコード",
   "exp.whyCopied": "各カメラは録画されたとおりにそのままコピーされます。",
+  "exp.resSmaller": "小さいファイル",
+  "exp.whySmaller": "容量を節約するため、各カメラは再エンコードされます。",
   "exp.whySideAll": "カメラを並べ、日付・時刻・速度と地図を描き込むため、動画は再エンコードされます。",
   "exp.whySideTs": "カメラを並べ、日付・時刻・速度を描き込むため、動画は再エンコードされます。",
   "exp.whySideMap": "カメラを並べ、地図を描き込むため、動画は再エンコードされます。",

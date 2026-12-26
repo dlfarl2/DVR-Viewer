@@ -1622,6 +1622,7 @@ const sideBySide = () => state.ffmpeg && exportCams().length > 1 && document.que
 const isCombined = sideBySide; // one video with several cameras
 const drawsIntoPicture = () => state.ffmpeg && ($('expOverlay').checked || $('expMap').checked);
 const reencodes = () => sideBySide() || drawsIntoPicture();
+const savesSpace = () => !reencodes() && $('expReencode').checked && state.ffmpeg; // each camera re-encoded smaller
 const mapTicked = () => $('expMap').checked && state.ffmpeg;
 const chosenMapPos = () => (mapTicked() ? currentVariant().split(':')[1] || 'right' : '');
 // The map position actually used (see effectiveMapPos).
@@ -1822,16 +1823,17 @@ function updateCombineUI() {
   $('camsModeSection').hidden = n < 2;
   renderLayoutCards();
   updateLayoutUI();
-  const re = reencodes();
+  const re = reencodes(), small = savesSpace();
   $('filesOpts').hidden = re;
-  $('resultKind').textContent = t(re ? (sideBySide() ? 'exp.resOneReenc' : 'exp.resReencFiles') : 'exp.resOriginal');
-  $('resultTag').textContent = t(re ? 'exp.resReencTag' : 'exp.resCopied');
-  $('resultTag').classList.toggle('orig', !re);
+  $('resultKind').textContent = t(re ? (sideBySide() ? 'exp.resOneReenc' : 'exp.resReencFiles') : small ? 'exp.resSmaller' : 'exp.resOriginal');
+  $('resultTag').textContent = t(re || small ? 'exp.resReencTag' : 'exp.resCopied');
+  $('resultTag').classList.toggle('orig', !re && !small);
   // e.g. "The date, time, speed and map are drawn into the picture, so the video is re-encoded."
   const ts = $('expOverlay').checked, mp = $('expMap').checked;
   const what = ts && mp ? 'All' : ts ? 'Ts' : 'Map';
   const each = !sideBySide() && exportCams().length > 1 ? 'Each' : '';
-  $('resultWhy').textContent = t(!re ? 'exp.whyCopied'
+  $('resultWhy').textContent = t(small ? 'exp.whySmaller'
+    : !re ? 'exp.whyCopied'
     : drawsIntoPicture() && sideBySide() ? `exp.whySide${what}`
     : drawsIntoPicture() ? `exp.why${what}${each}`
     : 'exp.whySide');
@@ -1854,7 +1856,7 @@ const SIZE_OPTIONS = {
 const optText = (k) => (k.startsWith('exp.') ? t(k) : k);
 function updateQualityUI() {
   const re = reencodes();
-  const save = !re && $('expReencode').checked && state.ffmpeg;
+  const save = savesSpace();
   $('qualityBox').hidden = !(re || save);
   const kind = re ? 'combined' : 'single';
   const sel = $('expSize');
@@ -1938,7 +1940,7 @@ function updateExportSummary() {
         t(cams.length > 1 ? 'sum.aboutEach' : 'sum.about', { size: fmtMB(videoMB(pic, secs)) })].join(dot);
     } else {
       const ext = document.querySelector('input[name=expFormat]:checked').value;
-      const re = $('expReencode').checked && state.ffmpeg;
+      const re = savesSpace();
       text = [t('sum.files', { n: cams.length }), fmtDur(secs), '.' + ext, t(re ? 'sum.smaller' : 'sum.original')].join(dot);
     }
   }
@@ -1946,7 +1948,7 @@ function updateExportSummary() {
   sum.classList.toggle('bad', bad);
   if (!exportJob || exportJob.state !== 'running') $('expStart').disabled = bad;
 }
-$('expReencode').onchange = () => { localStorage.setItem('expReencode', $('expReencode').checked ? '1' : '0'); updateQualityUI(); };
+$('expReencode').onchange = () => { localStorage.setItem('expReencode', $('expReencode').checked ? '1' : '0'); updateCombineUI(); };
 $('expQuality').onchange = () => { localStorage.setItem('expQuality', $('expQuality').value); updateQualityNote(); };
 $('expSize').onchange = () => { localStorage.setItem('expSize-' + $('expSize').dataset.kind, $('expSize').value); updateQualityNote(); };
 $('expCams').addEventListener('change', () => updateCombineUI());
@@ -1963,7 +1965,7 @@ $('expStart').onclick = async () => {
     mapPos: mapPos(), layout: sideBySide() ? currentLayout() : '', main: Number($('expMain').value || cams[0]),
     tileUrl: tileUrl(), mph: useMph(),
     audio: $('expAudio').checked, soundCam: session && soundCamOf(session) !== null ? soundCamOf(session) + 1 : 0, format: document.querySelector('input[name=expFormat]:checked').value,
-    reencode: !reencodes() && $('expReencode').checked && state.ffmpeg, quality: $('expQuality').value, size: $('expSize').value,
+    reencode: savesSpace(), quality: $('expQuality').value, size: $('expSize').value,
   };
   if (exportJoined) {
     body.segments = sortedSel().map((it) => ({ from: it.from, to: it.to, label: shown(it.from), labelOffset: offsetFor(it.from) }));

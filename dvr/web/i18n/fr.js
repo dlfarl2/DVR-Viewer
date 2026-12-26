@@ -274,6 +274,8 @@ I18N.messages.fr = {
   "exp.resReencFiles": "Fichiers .mp4 réencodés",
   "exp.resReencTag": "réencodé",
   "exp.whyCopied": "Chaque caméra est copiée exactement telle qu'enregistrée.",
+  "exp.resSmaller": "Fichiers plus petits",
+  "exp.whySmaller": "Chaque caméra est réencodée pour gagner de la place.",
   "exp.whySideAll": "Les caméras sont côte à côte et la date, l'heure, la vitesse et la carte sont incrustées, donc la vidéo est réencodée.",
   "exp.whySideTs": "Les caméras sont côte à côte et la date, l'heure et la vitesse sont incrustées, donc la vidéo est réencodée.",
   "exp.whySideMap": "Les caméras sont côte à côte et la carte est incrustée, donc la vidéo est réencodée.",

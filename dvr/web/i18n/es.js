@@ -274,6 +274,8 @@ I18N.messages.es = {
   "exp.resReencFiles": "Archivos .mp4 recodificados",
   "exp.resReencTag": "recodificado",
   "exp.whyCopied": "Cada cámara se copia exactamente como se grabó.",
+  "exp.resSmaller": "Archivos más pequeños",
+  "exp.whySmaller": "Cada cámara se recodifica para ahorrar espacio.",
   "exp.whySideAll": "Las cámaras van lado a lado y se dibujan la fecha, la hora, la velocidad y el mapa, así que el vídeo se recodifica.",
   "exp.whySideTs": "Las cámaras van lado a lado y se dibujan la fecha, la hora y la velocidad, así que el vídeo se recodifica.",
   "exp.whySideMap": "Las cámaras van lado a lado y se dibuja el mapa, así que el vídeo se recodifica.",

@@ -274,6 +274,8 @@ I18N.messages.de = {
   "exp.resReencFiles": "Neu kodierte .mp4-Dateien",
   "exp.resReencTag": "neu kodiert",
   "exp.whyCopied": "Jede Kamera wird genau so kopiert, wie sie aufgenommen wurde.",
+  "exp.resSmaller": "Kleinere Dateien",
+  "exp.whySmaller": "Jede Kamera wird neu kodiert, um Platz zu sparen.",
   "exp.whySideAll": "Die Kameras stehen nebeneinander und Datum, Uhrzeit, Geschwindigkeit und Karte werden eingezeichnet, daher wird das Video neu kodiert.",
   "exp.whySideTs": "Die Kameras stehen nebeneinander und Datum, Uhrzeit und Geschwindigkeit werden eingezeichnet, daher wird das Video neu kodiert.",
   "exp.whySideMap": "Die Kameras stehen nebeneinander und die Karte wird eingezeichnet, daher wird das Video neu kodiert.",

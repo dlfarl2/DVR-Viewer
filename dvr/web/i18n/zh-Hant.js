@@ -274,6 +274,8 @@ I18N.messages['zh-Hant'] = {
   "exp.resReencFiles": "重新編碼的 .mp4 檔案",
   "exp.resReencTag": "重新編碼",
   "exp.whyCopied": "每台攝影機都依錄製原樣複製。",
+  "exp.resSmaller": "較小的檔案",
+  "exp.whySmaller": "每台攝影機都會重新編碼以節省空間。",
   "exp.whySideAll": "攝影機並排顯示，並繪入日期、時間、速度和地圖，因此影片需要重新編碼。",
   "exp.whySideTs": "攝影機並排顯示，並繪入日期、時間和速度，因此影片需要重新編碼。",
   "exp.whySideMap": "攝影機並排顯示，並繪入地圖，因此影片需要重新編碼。",
