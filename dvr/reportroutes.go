@@ -93,13 +93,12 @@ func (c *Card) VideoFacts() videoFacts {
 			if p.fps > 0 {
 				f.Fps = p.fps
 			}
-			if j := findSPS(p.video); j >= 0 {
-				sps := p.video[j+bytes.IndexByte(p.video[j:], 0x67):]
-				cf := CameraFacts{Camera: p.camera, Codec: "H.264"}
-				cf.Width, cf.Height, _ = spsSize(sps)
+			if j, codec := findKey(p.video); j >= 0 {
+				cf := CameraFacts{Camera: p.camera, Codec: codec}
+				if codec == codecH264 {
+					cf.Width, cf.Height, _ = spsSize(p.video[j+bytes.IndexByte(p.video[j:], 0x67):])
+				}
 				f.Cameras, seen[p.camera] = append(f.Cameras, cf), true
-			} else if bytes.Contains(p.video, []byte{0, 0, 1, 0x40, 0x01}) { // H.265 VPS
-				f.Cameras, seen[p.camera] = append(f.Cameras, CameraFacts{Camera: p.camera, Codec: "H.265"}), true
 			}
 		}
 		f.Sound = append(f.Sound, c.soundCams(r)...)

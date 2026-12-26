@@ -76,6 +76,7 @@ I18N.messages.de = {
   "play.readError": "Video konnte nicht gelesen werden: {msg}",
   "play.readError2": "Fehler beim Lesen des Videos: {msg}",
   "play.noVideoHere": "hier kein Video",
+  "play.noDecoder": "Diese Aufnahme ist {codec}-Video, das dieses Gerät nicht abspielen kann.",
   "play.camError": "{who}: {msg}",
   "play.play": "Abspielen",
   "play.playTitle": "Abspielen / Pause (Leertaste)",

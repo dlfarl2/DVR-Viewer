@@ -76,6 +76,7 @@ I18N.messages['pt-BR'] = {
   "play.readError": "Não foi possível ler o vídeo: {msg}",
   "play.readError2": "Erro ao ler o vídeo: {msg}",
   "play.noVideoHere": "sem vídeo aqui",
+  "play.noDecoder": "Esta gravação é um vídeo {codec}, que este dispositivo não consegue reproduzir.",
   "play.camError": "{who}: {msg}",
   "play.play": "Reproduzir",
   "play.playTitle": "Reproduzir / pausar (Espaço)",

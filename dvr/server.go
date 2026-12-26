@@ -382,7 +382,7 @@ func (s *Server) routes() {
 		err := c.Stream(id, cams, offset, speed,
 			func(t time.Time, fps int) error {
 				w.Header().Set("X-Fps", strconv.Itoa(fps))
-				// Framed stream: 1 byte kind ('S' camera start time, 'V' H.264, 'A' A-law
+				// Framed stream: 1 byte kind ('S' camera start, 'V' video, 'A' A-law
 				// audio), 1 byte camera, 4 byte LE length, data.
 				w.Header().Set("Content-Type", "application/octet-stream")
 				w.Header().Set("Cache-Control", "no-store")

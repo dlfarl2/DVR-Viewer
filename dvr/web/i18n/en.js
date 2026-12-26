@@ -83,6 +83,7 @@ I18N.messages.en = {
   'play.readError': 'Could not read video: {msg}',
   'play.readError2': 'Video read error: {msg}',
   'play.noVideoHere': 'no video here',
+  'play.noDecoder': 'This recording is {codec} video, which this device can\'t play.',
   'play.camError': '{who}: {msg}',
   'play.play': 'Play',
   'play.playTitle': 'Play / pause (Space)',

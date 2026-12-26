@@ -76,6 +76,7 @@ I18N.messages.es = {
   "play.readError": "No se pudo leer el vídeo: {msg}",
   "play.readError2": "Error al leer el vídeo: {msg}",
   "play.noVideoHere": "no hay vídeo aquí",
+  "play.noDecoder": "Esta grabación es vídeo {codec}, que este dispositivo no puede reproducir.",
   "play.camError": "{who}: {msg}",
   "play.play": "Reproducir",
   "play.playTitle": "Reproducir / pausa (Espacio)",

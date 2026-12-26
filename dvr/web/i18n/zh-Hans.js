@@ -76,6 +76,7 @@ I18N.messages['zh-Hans'] = {
   "play.readError": "无法读取视频：{msg}",
   "play.readError2": "视频读取错误：{msg}",
   "play.noVideoHere": "此处没有视频",
+  "play.noDecoder": "这段录像是 {codec} 视频，此设备无法播放。",
   "play.camError": "{who}：{msg}",
   "play.play": "播放",
   "play.playTitle": "播放 / 暂停（空格键）",

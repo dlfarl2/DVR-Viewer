@@ -76,6 +76,7 @@ I18N.messages['zh-Hant'] = {
   "play.readError": "無法讀取影片：{msg}",
   "play.readError2": "影片讀取錯誤：{msg}",
   "play.noVideoHere": "此處沒有影片",
+  "play.noDecoder": "這段錄影是 {codec} 影片，此裝置無法播放。",
   "play.camError": "{who}：{msg}",
   "play.play": "播放",
   "play.playTitle": "播放 / 暫停（空白鍵）",

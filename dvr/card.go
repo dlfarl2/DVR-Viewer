@@ -13,7 +13,7 @@ package dvr
 //     [20..27] vehicle/plate label.
 //   - Recording data: consecutive 64 KiB packets (128 sectors). Packet header (64 bytes):
 //     [0..1] sequence, [2..7] time, [8] camera index (0-based),
-//     [10..11] audio byte count (LE). Video (H.264 Annex B) = bytes [64 : 65536-audio].
+//     [10..11] audio byte count (LE). Video (H.264 or H.265, Annex B) = bytes [64 : 65536-audio].
 
 import (
 	"bytes"
@@ -450,24 +450,45 @@ func (c *Card) seekPacket(r *Recording, target time.Time) int {
 	return lo
 }
 
-var spsCodes = [][]byte{{0, 0, 0, 1, 0x67}, {0, 0, 1, 0x67}}
+// A camera's video is H.264 or H.265, whichever the recorder was set to ("Code Fmt").
+const (
+	codecH264 = "H.264"
+	codecH265 = "H.265"
+)
 
-func findSPS(b []byte) int {
-	best := -1
-	for _, s := range spsCodes {
-		if i := bytes.Index(b, s); i >= 0 && (best < 0 || i < best) {
-			best = i
-		}
-	}
-	return best
+// keyCodes are the start codes a keyframe's parameter sets begin with: the SPS in H.264,
+// the VPS in H.265. Neither pattern can come up in the other format's video (0x67 and 0x40
+// would be unused NAL types there).
+var keyCodes = []struct {
+	codec string
+	code  []byte
+}{
+	{codecH264, []byte{0, 0, 1, 0x67}},
+	{codecH265, []byte{0, 0, 1, 0x40, 0x01}},
 }
 
-// Stream writes the H.264 video of one or more cameras from offset seconds into the
+// findKey finds the first place in b where decoding can start: the start code of a
+// keyframe's first parameter set, and the video's format. It gives -1 if there is none.
+func findKey(b []byte) (int, string) {
+	best, codec := -1, ""
+	for _, k := range keyCodes {
+		if i := bytes.Index(b, k.code); i >= 0 && (best < 0 || i < best) {
+			best, codec = i, k.codec
+		}
+	}
+	if best > 0 && b[best-1] == 0 { // a 4-byte start code
+		best--
+	}
+	return best, codec
+}
+
+// Stream writes the video of one or more cameras from offset seconds into the
 // recording, read in a single pass over the card. Each camera starts at its own first
 // keyframe. write receives frames:
 //
-//	'S' camera's first frame time ("2006-01-02 15:04:05"), sent before its first 'V'
-//	'V' H.264 data for that camera
+//	'S' camera's first frame time, frame rate and format ("2006-01-02 15:04:05|25|H.264"),
+//	    sent before its first 'V'
+//	'V' H.264 or H.265 (Annex B) data for that camera
 //	'A' sound (A-law) recorded with that camera, once any camera has started
 //
 // onStart is called once, before anything is written, with the time and frame rate of
@@ -525,7 +546,7 @@ func (c *Card) Stream(id int, cameras []int, offset, speed float64, onStart func
 			if want[p.camera] {
 				v := p.video
 				if !started[p.camera] {
-					if s := findSPS(v); s >= 0 {
+					if s, codec := findKey(v); s >= 0 {
 						if !any {
 							if err := onStart(p.time, p.fps); err != nil {
 								return err
@@ -533,7 +554,7 @@ func (c *Card) Stream(id int, cameras []int, offset, speed float64, onStart func
 							any = true
 						}
 						started[p.camera] = true
-						if err := write('S', p.camera, []byte(p.time.Format("2006-01-02 15:04:05"))); err != nil {
+						if err := write('S', p.camera, []byte(fmt.Sprintf("%s|%d|%s", p.time.Format("2006-01-02 15:04:05"), p.fps, codec))); err != nil {
 							return err
 						}
 						v = v[s:]

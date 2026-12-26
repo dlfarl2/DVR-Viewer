@@ -76,6 +76,7 @@ I18N.messages.ja = {
   "play.readError": "映像を読み込めませんでした: {msg}",
   "play.readError2": "映像の読み込みエラー: {msg}",
   "play.noVideoHere": "この位置に映像はありません",
+  "play.noDecoder": "この録画は {codec} 形式の映像で、このデバイスでは再生できません。",
   "play.camError": "{who}: {msg}",
   "play.play": "再生",
   "play.playTitle": "再生 / 一時停止（スペース）",

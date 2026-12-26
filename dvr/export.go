@@ -178,7 +178,7 @@ func (c *Card) exportCameras(ctx context.Context, segs []timeRange, cams []int, 
 				if cs := st[p.camera]; cs != nil {
 					v := p.video
 					if !cs.started {
-						if s := findSPS(v); s >= 0 {
+						if s, codec := findKey(v); s >= 0 && codec == codecH264 {
 							v = v[s:]
 							cs.started = true
 							if cs.mw == nil {

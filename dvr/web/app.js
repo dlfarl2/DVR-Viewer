@@ -986,6 +986,61 @@ function camerasToShow(r) {
   return tg;
 }
 
+// H.265 (HEVC) plays only where the device has a decoder for it.
+const H265_TYPE = 'video/mp4; codecs="hvc1.1.6.H123.0"';
+const canPlayCodec = (codec) => codec !== 'H.265' || (!!window.MediaSource && MediaSource.isTypeSupported(H265_TYPE));
+
+// Opens a camera's player once its format and frame rate are known (they can differ from
+// camera to camera). JMuxer must not be fed until its MediaSource is open (p.ready), or no
+// buffer is ever created.
+function openPlayer(p, fps, codec) {
+  const open = new Promise((res) => {
+    p.jm = new JMuxer({ node: p.video, mode: 'video', videoCodec: codec === 'H.265' ? 'H265' : 'H264', fps, flushingTime: 100, clearBuffer: true, debug: !!window.__dbg, onReady: () => res() });
+  });
+  p.ready = Promise.race([open, sleep(5000)]);
+  p.fps = fps; p.fed = 0; // fed: milliseconds of video given to the player so far
+}
+
+// JMuxer gives every frame a whole number of milliseconds: at 30 frames a second that is 33
+// instead of 33.3, and the picture would run ahead of the clock by 3 s in 5 minutes. Switch
+// between the two whole numbers either side so the total stays right.
+function feedVideo(p, data) {
+  const tr = p.jm.remuxController && p.jm.remuxController.tracks.video, exact = 1000 / p.fps;
+  if (!tr || Number.isInteger(exact)) { p.jm.feed({ video: data }); return; }
+  const before = tr.kfCounter;
+  tr.frameDuration = p.fed < before * exact ? Math.ceil(exact) : Math.floor(exact);
+  p.jm.feed({ video: data });
+  p.fed += (tr.kfCounter - before) * tr.frameDuration;
+}
+
+// A camera in a format this device can't play: say so, unless another camera is showing.
+function noDecoder(s, cam, codec) {
+  s.players[cam].noDecoder = true;
+  if (s.master === null) showOverlay(t('play.noDecoder', { codec }), true);
+  if (s.cams.every((c) => s.players[c].noDecoder)) { s.stopped = true; s.ctrl.abort(); }
+}
+
+// JMuxer calls H.265 video "hev1" inside the file while announcing it as "hvc1"; Apple's
+// player only takes the name it was told. Give the start of each H.265 file the right one.
+if (window.MediaSource) {
+  const add = MediaSource.prototype.addSourceBuffer;
+  MediaSource.prototype.addSourceBuffer = function (type) {
+    const sb = add.call(this, type);
+    if (!/hvc1/.test(type)) return sb;
+    const append = sb.appendBuffer;
+    sb.appendBuffer = function (data) {
+      const b = data instanceof Uint8Array ? data : new Uint8Array(data);
+      if (b.length > 8 && b[4] === 0x66 && b[5] === 0x74) { // "ftyp": the header, sent first
+        for (let i = 8; i + 4 <= Math.min(b.length, 4096); i++) {
+          if (b[i] === 0x68 && b[i + 1] === 0x65 && b[i + 2] === 0x76 && b[i + 3] === 0x31) { b[i + 1] = 0x76; b[i + 2] = 0x63; break; }
+        }
+      }
+      return append.call(this, b);
+    };
+    return sb;
+  };
+}
+
 async function startPlayback(offset) {
   stopPlayback();
   const r = state.current;
@@ -1006,15 +1061,8 @@ async function startPlayback(offset) {
     showOverlay(t('play.camError', { who: grid ? t('cam.cameras') : camName(cams[0]), msg: body.error ? errorText(body.error) : t('play.noVideoHere') }), true);
     return;
   }
-  const fps = Number(resp.headers.get('X-Fps')) || 25;
   const recStart = parseTime(r.start);
-  // JMuxer must not be fed until its MediaSource is open (onReady), or no buffer is ever created.
-  const readies = cams.map((c) => new Promise((res) => {
-    s.players[c] = { video: videos[c], base: 0, started: false, playing: false };
-    s.players[c].jm = new JMuxer({ node: videos[c], mode: 'video', fps, flushingTime: 100, clearBuffer: true, debug: !!window.__dbg, onReady: () => res() });
-  }));
-  await Promise.race([Promise.all(readies), sleep(5000)]);
-  if (s.stopped) return;
+  for (const c of cams) s.players[c] = { video: videos[c], base: 0, started: false, playing: false, jm: null, ready: null };
   const reader = resp.body.getReader();
   s.audios = {}; // camera -> AudioTrack: the sound recorded with each camera
   showSoundCams(s);
@@ -1044,12 +1092,17 @@ async function startPlayback(offset) {
           s.audios[cam].add(data);
         }
         else if (kind === 83 /* S */ && s.players[cam]) {
-          const p = s.players[cam];
-          p.base = (parseTime(text.decode(data)) - recStart) / 1000;
-          p.started = true;
-          if (s.master === null) {
-            s.master = cam; s.video = p.video; s.base = p.base; s.startDate = parseTime(text.decode(data));
-            p.video.id = 'video';
+          const [start, fps, codec] = text.decode(data).split('|');
+          if (!canPlayCodec(codec)) { noDecoder(s, cam, codec); }
+          else {
+            const p = s.players[cam];
+            openPlayer(p, Number(fps) || 25, codec);
+            p.base = (parseTime(start) - recStart) / 1000;
+            p.started = true;
+            if (s.master === null) {
+              s.master = cam; s.video = p.video; s.base = p.base; s.startDate = parseTime(start);
+              p.video.id = 'video';
+            }
           }
         }
         pos += 6 + len;
@@ -1057,8 +1110,10 @@ async function startPlayback(offset) {
       pending = buf.slice(pos);
       for (const [cam, data] of feeds) {
         const p = s.players[cam];
-        if (!p) continue;
-        p.jm.feed({ video: data });
+        if (!p || !p.jm) continue;
+        await p.ready;
+        if (s.stopped) return;
+        feedVideo(p, data);
         if (!p.playing) {
           p.playing = true;
           setTimeout(() => {

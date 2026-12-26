@@ -83,6 +83,7 @@ I18N.messages.ru = {
   'play.readError': 'Не удалось прочитать видео: {msg}',
   'play.readError2': 'Ошибка чтения видео: {msg}',
   'play.noVideoHere': 'здесь нет видео',
+  'play.noDecoder': 'Эта запись — видео {codec}, которое это устройство не может воспроизвести.',
   'play.camError': '{who}: {msg}',
   'play.play': 'Воспроизвести',
   'play.playTitle': 'Воспроизведение / пауза (Пробел)',
