@@ -72,8 +72,11 @@ type Recording struct {
 	EndSector   uint32    `json:"-"` // 0 = unknown (still recording when the card was removed)
 	Label       string    `json:"label,omitempty"`
 	// Kind is the recording type from the recording list: 1 normal, 2 alarm (G-sensor,
-	// speed limit or motion), 3 cut short by a power failure (see docs/FORMAT.md).
+	// speed limit or motion), 3 cut short by a power failure, 6 alarm while recording all
+	// the time (see docs/FORMAT.md).
 	Kind int `json:"kind"`
+	// Alarm: made because of an alarm.
+	Alarm bool `json:"alarm,omitempty"`
 	// Locked: kept by the recorder from being recorded over (see lockedRecordings).
 	Locked bool `json:"locked,omitempty"`
 
@@ -254,7 +257,7 @@ func newRecording(e []byte, t time.Time) *Recording {
 	label := string(bytes.TrimRight(bytes.Trim(e[22:28], "\x00"), "\x00"))
 	return &Recording{
 		Start: t, StartSector: binary.LittleEndian.Uint32(e[12:]), EndSector: binary.LittleEndian.Uint32(e[16:]),
-		Cameras: cams, Label: label, Kind: int(e[2]),
+		Cameras: cams, Label: label, Kind: int(e[2]), Alarm: e[2] == 2 || e[2] == 6,
 	}
 }
 

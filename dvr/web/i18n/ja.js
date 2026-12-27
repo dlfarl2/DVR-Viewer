@@ -644,7 +644,7 @@ I18N.messages.ja = {
   "list.powerCut": "{time}に{dur}電源断",
   "list.switchedOff": "{time}に電源オフ",
   "list.alarm": "アラーム",
-  "list.alarmTitle": "アラーム録画（Gセンサー、速度制限、動体検知）",
+  "list.alarmTitle": "アラーム録画（アラーム入力、Gセンサー、速度制限、動体検知）",
   "list.locked": "ロック",
   "list.lockedN": { other: "ロック {n} 件" },
   "list.lockedTitle": "ロック：DVR はこの録画を上書きしません",

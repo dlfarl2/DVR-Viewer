@@ -93,10 +93,11 @@ Recording types (byte 2), as DvrPlayer labels them:
 
 | Value | Meaning |
 |---|---|
-| 0, 1, 6 | Real-time (normal) recording |
+| 0, 1 | Real-time (normal) recording |
 | 2 | Alarm recording: G-sensor, speed limit or motion |
 | 3 | Power failure: the recording cut short when power was lost |
 | 4, 5 | "Record" |
+| 6 | Real-time alarm: an alarm while recording all the time. DvrPlayer labels it as real-time |
 
 DvrPlayer's file list adds a letter to each recording's name from the low 4 bits of byte 2
 (read from its code; the manual lists `_P`, `_E` and `_S`):
@@ -113,7 +114,14 @@ DvrPlayer's file list adds a letter to each recording's name from the low 4 bits
 It also adds `_Fire` when bit 4 (0x10) of byte 2 is set, and `_P` to the newest recording
 (sequence number + 1 = the header's count), which a card removed while recording ends with.
 
-On the card, 1 and 3 were the only values: every drive (98 of 98) ends with a type-3
+*Observed* with an alarm input ("Alarm > Sensor", with "linkage", "Lock" and "Alarm" on):
+when the alarm starts, the log has "Input alarm" (6) and "Start record" with category 6, the
+recording in progress ends and a type-6 one begins; when the alarm ends, another "Start
+record" with category 1 and a normal recording. Other than that recording and its counters
+nothing in the master header changed: no second (locked) header, bytes 80-95 still 0. The
+recording list's entry has nothing else in it either.
+
+On the first card seen, 1 and 3 were the only values: every drive (98 of 98) ends with a type-3
 recording, and no type-1 recording is followed by a gap. Normal recordings are 4:48 long.
 
 The card is a loop. The header's count covers the current pass; entries from the previous

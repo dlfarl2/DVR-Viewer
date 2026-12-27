@@ -644,7 +644,7 @@ I18N.messages['zh-Hant'] = {
   "list.powerCut": "{time} 斷電 {dur}",
   "list.switchedOff": "{time} 關機",
   "list.alarm": "警報",
-  "list.alarmTitle": "警報錄影（G 感應器、速限或移動偵測）",
+  "list.alarmTitle": "警報錄影（警報輸入、G 感應器、速限或移動偵測）",
   "list.locked": "已鎖定",
   "list.lockedN": { other: "{n} 段已鎖定" },
   "list.lockedTitle": "已鎖定：DVR 不會覆寫這段錄影",

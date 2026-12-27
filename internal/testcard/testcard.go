@@ -41,7 +41,8 @@ const (
 // and is a few seconds long, B ends and C starts with the car standing still; Other is on
 // an earlier day; Gap is the first recording with video after some whose video was
 // recorded over; Extra is anywhere else. Alarm is an alarm recording (it is B) and Locked
-// one the DVR has locked (it is C; B is locked too, as an alarm's video can be).
+// one the DVR has locked (it is C; B is locked too, as an alarm's video can be). C has the
+// other alarm type, the one the DVR gives when it records all the time.
 type IDs struct{ A, B, C, D, Other, Gap, Extra, Alarm, Locked int }
 
 // Recs gives the recording numbers on the card.
@@ -50,7 +51,7 @@ func Recs() IDs { return synth().ids }
 type synthRec struct {
 	start time.Time
 	secs  int
-	kind  int  // recording type: 1 normal, 2 alarm, 3 cut short by the power going off
+	kind  int  // recording type: 1 normal, 2 alarm, 3 cut short by the power going off, 6 real-time alarm
 	lock  bool // also in the locked-recordings list
 	gone  bool // recorded over: the list has it, the card doesn't
 	drive int
@@ -220,7 +221,7 @@ func buildSynth() *synthCard {
 	add(1, 0, 288, 1, false)   // 3: A
 	add(1, 288, 288, 2, false) // 4: B, an alarm recording, locked
 	locked()
-	add(1, 576, 288, 1, false) // 5: C, locked
+	add(1, 576, 288, 6, false) // 5: C, a real-time alarm recording, locked
 	locked()
 	add(1, 864, 6, 3, false)   // 6: D
 	add(2, 0, 288, 1, false)   // 7

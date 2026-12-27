@@ -395,7 +395,7 @@ function makeRow(r) {
   const dur = info ? (info.available ? fmtDurShort(info.duration) : t('list.noData')) : '';
   row.innerHTML = `<span class="t"><input type="checkbox" class="selbox" tabindex="-1"><span>${fmtTimeOfDay(r.shown)}</span></span><span class="dur" data-dur="${r.id}">${dur}</span>`;
   let badge = null;
-  if (r.kind === 2) { // an alarm recording (G-sensor, speed limit or motion)
+  if (r.alarm) { // made because of an alarm (an alarm input, G-sensor, speed limit or motion)
     badge = document.createElement('span'); badge.className = 'rec-badge'; badge.textContent = t('list.alarm'); badge.title = t('list.alarmTitle');
     row.querySelector('.t').append(badge);
   }
