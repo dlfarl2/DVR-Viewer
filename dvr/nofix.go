@@ -116,15 +116,33 @@ func satVerdict(pts []jtPoint, from, to int64) int {
 // says the GPS had no fix. With no GPS at all (no antenna, say) the DVR writes one position
 // throughout, its maker's or the last it had.
 func wholeNoFix(pts []fixPos, log fixVerdict) bool {
-	if len(pts) == 0 || log == nil {
-		return false
-	}
+	return onePlace(pts) && log != nil && log(pts[0].T, pts[len(pts)-1].T) == 0
+}
+
+// onePlace: every one of pts is the same position with a speed of 0: no fix throughout, or
+// the vehicle standing still. Only the location log can tell.
+func onePlace(pts []fixPos) bool {
 	for _, p := range pts {
 		if p.Kmh != 0 || p.Lat != pts[0].Lat || p.Lon != pts[0].Lon {
 			return false
 		}
 	}
-	return log(pts[0].T, pts[len(pts)-1].T) == 0
+	return len(pts) > 0
+}
+
+// notShown: pts, a whole recording, are left out: it had no fix, or it may not have had one
+// and the location log, which says, is still being read (log nil).
+func notShown(pts []fixPos, log fixVerdict) bool {
+	return onePlace(pts) && (log == nil || wholeNoFix(pts, log))
+}
+
+// trackFixes gives a recording's track for these checks.
+func trackFixes(r *Recording, pts []TrackPoint) []fixPos {
+	fp := make([]fixPos, len(pts))
+	for i, p := range pts {
+		fp[i] = fixPos{T: r.Start.Unix() + int64(p.Offset), Lat: p.Lat, Lon: p.Lon, Kmh: p.Speed}
+	}
+	return fp
 }
 
 // noFix marks the positions of pts that are frozen stretches without a fix. before and
@@ -245,12 +263,9 @@ func staleSpeeds(pts []fixPos) []int {
 
 // dropNoFix leaves r's frozen stretches out of pts.
 func (s *Server) dropNoFix(c *Card, r *Recording, pts []TrackPoint) []TrackPoint {
-	fp := make([]fixPos, len(pts))
-	for i, p := range pts {
-		fp[i] = fixPos{T: r.Start.Unix() + int64(p.Offset), Lat: p.Lat, Lon: p.Lon, Kmh: p.Speed}
-	}
+	fp := trackFixes(r, pts)
 	log := s.fixLog()
-	if wholeNoFix(fp, log) {
+	if notShown(fp, log) {
 		return pts[:0:0]
 	}
 	if len(pts) < noFixMinRun {

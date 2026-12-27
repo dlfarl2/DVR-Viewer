@@ -76,7 +76,7 @@ type Server struct {
 
 func NewServer(opts Options) *Server {
 	s := &Server{opts: opts, jobs: newJobManager(opts.TempDir, opts.UseFFmpeg), mux: http.NewServeMux(), msync: newMapSync()}
-	s.jobs.act = &s.act
+	s.jobs.act, s.jobs.fixLog = &s.act, s.fixLog
 	nom := newNominatim(opts.Version)
 	// Tests can point place look-ups at a stand-in service, in development builds only.
 	s.overpass = newOverpass(nom.agent)
@@ -353,9 +353,15 @@ func (s *Server) routes() {
 				x.addTrack(c.byID[id], pts) // the indexer needn't read it again
 			}
 		}
+		// Pending: whether it had a GPS fix isn't known until the location log has been read;
+		// the viewer asks again then.
+		pending := s.fixLog() == nil && onePlace(trackFixes(c.byID[id], pts))
+		if pending {
+			pts = nil
+		}
 		pts = s.dropNoFix(c, c.byID[id], pts) // positions the DVR wrote without a GPS fix (nofix.go)
 		q := r.URL.Query()
-		writeJSON(w, 200, map[string]any{"points": pts, "events": TrackEvents(pts, q.Get("brake"), q.Get("turn"))})
+		writeJSON(w, 200, map[string]any{"points": pts, "pending": pending, "events": TrackEvents(pts, q.Get("brake"), q.Get("turn"))})
 	})
 
 	mux.HandleFunc("/api/stream", func(w http.ResponseWriter, r *http.Request) {

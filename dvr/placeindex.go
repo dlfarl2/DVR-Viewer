@@ -402,16 +402,18 @@ func (x *placeIndex) run(ctx context.Context, done chan struct{}) {
 }
 
 // snapshot returns the indexed recordings with positions, oldest first. A recording made
-// with no GPS fix at all is left out: its one position isn't where the vehicle was.
+// with no GPS fix at all is left out: its one position isn't where the vehicle was (so is
+// one that may have been, until the location log has been read).
 func (x *placeIndex) snapshot() []*idxRec {
 	var log fixVerdict
-	if x.fixLog != nil {
+	check := x.fixLog != nil
+	if check {
 		log = x.fixLog()
 	}
 	x.mu.RLock()
 	out := make([]*idxRec, 0, len(x.recs))
 	for _, r := range x.recs {
-		if r.n() > 0 && !(log != nil && wholeNoFix(r.fixes(), log)) {
+		if r.n() > 0 && !(check && notShown(r.fixes(), log)) {
 			out = append(out, r)
 		}
 	}

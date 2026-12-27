@@ -2310,7 +2310,7 @@ function clearTrack() {
   // connections to the app, and requests nobody wants any more would hold them up.
   if (mapState.abort) mapState.abort.abort();
   mapState.abort = new AbortController();
-  mapState.track = null; mapState.forId = null; mapState.lastIdx = -1; mapState.noGpsFor = null;
+  mapState.track = null; mapState.forId = null; mapState.lastIdx = -1; mapState.noGpsFor = null; mapState.pending = null;
   mapState.sats = null; clearTimeout(mapState.satsTimer);
   clearRouteLayers();
   setTrackViz(null); // events.js
@@ -2324,11 +2324,14 @@ async function loadTrack(r) {
   clearTrack();
   loadDriveBox(r);
   let pts = [];
-  let events = [];
-  try { const j = await api(`/api/track?id=${r.id}&${sensQuery()}`, { signal: mapState.abort.signal }); pts = j.points || []; events = j.events || []; } catch (_) {}
+  let events = [], pending = false;
+  try { const j = await api(`/api/track?id=${r.id}&${sensQuery()}`, { signal: mapState.abort.signal }); pts = j.points || []; events = j.events || []; pending = !!j.pending; } catch (_) {}
   if (state.current !== r) return;
+  mapState.pending = pending ? r.id : null;
   loadSats(r);
   setTrackViz(r, pts, events); // the speed curve and events on the progress bar (events.js)
+  // Whether the GPS had a fix isn't known yet: loadSats loads the track again when it is.
+  if (pending) return;
   if (!pts.length) { $('mapBtn').title = t('play.noGps'); mapState.noGpsFor = r.id; mapWinChanged(); return; }
   mapState.track = pts; mapState.forId = r.id;
   $('mapBtn').disabled = false;
@@ -2365,7 +2368,9 @@ async function loadSats(r) {
   try { j = await api(`/api/sats?id=${r.id}`, { signal: mapState.abort.signal }); } catch (_) { return; }
   if (state.current !== r) return;
   mapState.sats = { id: r.id, pts: j.sats || [] };
-  if (!j.done) mapState.satsTimer = setTimeout(() => { if (state.current === r) loadSats(r); }, 10000);
+  const waiting = mapState.pending === r.id;
+  if (!j.done) mapState.satsTimer = setTimeout(() => { if (state.current === r) loadSats(r); }, waiting ? 2000 : 10000);
+  else if (waiting) loadTrack(r);
 }
 // The satellites in use at a moment of the recording playing: the latest report at most
 // 30 s before it, else null (not known).

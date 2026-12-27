@@ -55,6 +55,7 @@ type jobManager struct {
 	jobs    map[int]*exportJob
 	ffmpeg  string // path to ffmpeg, "" if not found
 	act     *cardActivity
+	fixLog  func() fixVerdict // the location log's verdict on GPS fixes (nofix.go); may be nil
 }
 
 func newJobManager(tempDir string, useFFmpeg bool) *jobManager {

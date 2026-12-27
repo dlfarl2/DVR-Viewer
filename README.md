@@ -234,7 +234,10 @@ a measurement: very short jolts (a pothole, say) don't show.
 
 Where the GPS had no fix (often for the first few minutes after the vehicle starts) the DVR
 still writes a position, the last one it had, with a speed of 0. DVR Viewer leaves those
-out and shows **no GPS fix** instead of a speed; the speed curve has a gap there. The DVR's
+out and shows **no GPS fix** instead of a speed; the speed curve has a gap there. When a whole
+recording has just one position, the map waits until DVR Viewer has read the DVR's log (up
+to a few minutes after opening a card for the first time), which tells a parked vehicle from
+a GPS without a fix. The DVR's
 speed also lags at stops: it can keep showing 40 km/h or more for 10 seconds or so after the
 vehicle has stopped at a light. There DVR Viewer works the speed out from the positions
 instead.

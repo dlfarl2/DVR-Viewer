@@ -1,6 +1,12 @@
 package dvr
 
-import "testing"
+import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
 
 // frozen makes n seconds at one spot with speed 0, from second t.
 func frozen(t int64, n int, lat, lon float64) []fixPos {
@@ -165,4 +171,52 @@ func TestNoFixBetweenReports(t *testing.T) {
 	if wholeNoFix(frozen(1000, 9, 40.1, -105.1), nil) {
 		t.Error("no log, but taken for no fix")
 	}
+}
+
+// A recording that stays in one place at speed 0 is shown nowhere until the location log has
+// been read: only that tells a DVR without a GPS fix from a vehicle standing still.
+func TestNoFixWaitsForLog(t *testing.T) {
+	const n = 60
+	s := NewServer(Options{Version: "test", Platform: "desktop", DataDir: t.TempDir()})
+	c := boxCard(n)
+	one := append([]byte(nil), c.f.(memDisk).b[12:33]...) // the first position, everywhere
+	for i := 0; i < 2*n; i++ {
+		copy(c.f.(memDisk).b[i*packetSize+12:], one)
+	}
+	s.card = c
+	rec := c.byID[1]
+	start := rec.Start.Unix()
+	from, to := rec.Start, rec.Start.Add(n*time.Second)
+
+	shown := func() (track, pending, drive, box, export, search bool) {
+		w := httptest.NewRecorder()
+		s.mux.ServeHTTP(w, httptest.NewRequest("GET", "/api/track?id=1", nil))
+		var j struct {
+			Points  []TrackPoint
+			Pending bool
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &j); err != nil {
+			t.Fatalf("%v: %s", err, w.Body)
+		}
+		ctx := context.Background()
+		return len(j.Points) > 0, j.Pending, len(s.driveTracks(ctx, []int{1}, false)[0]) > 0,
+			s.driveBox(ctx, []int{1}) != nil, len(c.trackBetween(from, to, s.fixLog)) > 0, len(s.index().snapshot()) > 0
+	}
+	check := func(name string, want, wantPending bool) {
+		t.Helper()
+		track, pending, drive, box, export, search := shown()
+		if track != want || drive != want || box != want || export != want || search != want || pending != wantPending {
+			t.Errorf("%s: track %v, drive %v, box %v, export %v, search %v (want %v); pending %v (want %v)",
+				name, track, drive, box, export, search, want, pending, wantPending)
+		}
+	}
+	s.rep = &cardReports{card: c, running: true}
+	if s.driveBox(context.Background(), []int{1}) != nil { // sampled from the card: not indexed yet
+		t.Error("the drive's area has it before the log is read")
+	}
+	check("log being read", false, true)
+	s.rep = &cardReports{card: c, done: true, pts: []jtPoint{{T: start + 10}, {T: start + 40}}}
+	check("no fix", false, false)
+	s.rep = &cardReports{card: c, done: true, pts: []jtPoint{{T: start + 10, Status: 2, Sats: 9}, {T: start + 40, Status: 2, Sats: 9}}}
+	check("standing still", true, false)
 }

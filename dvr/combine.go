@@ -81,7 +81,7 @@ func (m *jobManager) runCombined(ctx context.Context, c *Card, j *exportJob, seg
 	withMap := false
 	if p.MapInVideo {
 		for _, sg := range segs {
-			if len(c.trackBetween(sg.From, sg.To)) > 0 {
+			if len(c.trackBetween(sg.From, sg.To, m.fixLog)) > 0 {
 				withMap = true
 				break
 			}
@@ -191,7 +191,7 @@ func (m *jobManager) combineSegment(ctx context.Context, c *Card, dir string, sg
 	// 2. Map frames, 5 per second (35-45%).
 	var pts []geoPoint
 	if p.Overlay || withMap {
-		pts = c.trackBetween(from, to)
+		pts = c.trackBetween(from, to, m.fixLog)
 	}
 	// Layout: where each camera, the map and the date/time and speed box go.
 	mapMode := ""

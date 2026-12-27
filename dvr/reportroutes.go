@@ -256,7 +256,7 @@ func (s *Server) driveTracks(ctx context.Context, ids []int, cachedOnly bool) []
 	if c == nil {
 		return out
 	}
-	x := s.index()
+	x, log := s.index(), s.fixLog()
 	for i, id := range ids {
 		r, ok := c.byID[id]
 		out[i] = [][3]float64{}
@@ -268,6 +268,9 @@ func (s *Server) driveTracks(ctx context.Context, ids []int, cachedOnly bool) []
 			ir := x.recs[recKey(r)]
 			x.mu.RUnlock()
 			if ir != nil {
+				if notShown(ir.fixes(), log) {
+					continue
+				}
 				for k := 0; k < ir.n(); k++ {
 					t, lat, lon, _ := ir.at(k)
 					out[i] = append(out[i], [3]float64{lat, lon, float64(t - r.Start.Unix())})
