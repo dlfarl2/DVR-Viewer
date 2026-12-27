@@ -1,6 +1,6 @@
 package dvr
 
-// Minimal QuickTime (.mov) writer: one H.264 video track (copied as recorded) and an
+// Minimal QuickTime (.mov) writer: one H.264 or H.265 video track (copied as recorded) and an
 // optional 16-bit PCM mono audio track. The media data is written as it arrives and the
 // index ("moov") is appended at the end, so memory use stays small for long clips.
 
@@ -31,6 +31,8 @@ type movWriter struct {
 	// video
 	fps        int
 	vTimescale int
+	codec      string
+	vps        []byte // H.265 only
 	sps, pps   []byte
 	width      int
 	height     int
@@ -49,8 +51,8 @@ type movWriter struct {
 	mdatStart int64
 }
 
-func newMovWriter(w io.WriteSeeker, fps int, withAudio bool, created time.Time) (*movWriter, error) {
-	m := &movWriter{w: w, fps: fps, vTimescale: fps * 1000, audio: withAudio, aRate: 8000, created: created}
+func newMovWriter(w io.WriteSeeker, codec string, fps int, withAudio bool, created time.Time) (*movWriter, error) {
+	m := &movWriter{w: w, codec: codec, fps: fps, vTimescale: fps * 1000, audio: withAudio, aRate: 8000, created: created}
 	// ftyp
 	ftyp := box("ftyp", cat([]byte("qt  "), u32(0x20050300), []byte("qt  ")))
 	if err := m.write(ftyp); err != nil {
@@ -70,25 +72,34 @@ func (m *movWriter) write(b []byte) error {
 	return err
 }
 
-// WriteFrame stores one video frame. SPS/PPS/AUD NAL units are kept for the header only.
-func (m *movWriter) WriteFrame(f *h264Frame) error {
+// WriteFrame stores one video frame. Parameter sets and AUD NAL units are kept for the header only.
+func (m *movWriter) WriteFrame(f *videoFrame) error {
 	var buf bytes.Buffer
 	for _, n := range f.nals {
-		switch n[0] & 0x1f {
-		case nalSPS:
+		switch kindOf(m.codec, n) {
+		case kindVPS:
+			if m.vps == nil {
+				m.vps = n
+			}
+			continue
+		case kindSPS:
 			if m.sps == nil {
 				m.sps = n
-				if w, h, err := spsSize(n); err == nil {
+				if m.codec == codecH265 {
+					if v, err := h265SPS(n); err == nil {
+						m.width, m.height = v.w, v.h
+					}
+				} else if w, h, err := spsSize(n); err == nil {
 					m.width, m.height = w, h
 				}
 			}
 			continue
-		case nalPPS:
+		case kindPPS:
 			if m.pps == nil {
 				m.pps = n
 			}
 			continue
-		case nalAUD:
+		case kindAUD:
 			continue
 		}
 		buf.Write(u32(uint32(len(n))))
@@ -181,7 +192,7 @@ func (m *movWriter) AlignAV() error {
 
 // Close writes the index. The writer must have received at least one frame.
 func (m *movWriter) Close() error {
-	if len(m.vSizes) == 0 || m.sps == nil || m.pps == nil {
+	if len(m.vSizes) == 0 || m.sps == nil || m.pps == nil || (m.codec == codecH265 && m.vps == nil) {
 		return errors.New("no video frames in the selected range")
 	}
 	end := m.pos
@@ -227,15 +238,20 @@ func (m *movWriter) videoTrak(id, ts uint32, mediaDur, movieDur uint64) []byte {
 	mdhd := fullBox("mdhd", 0, 0, cat(u32(ts), u32(ts), u32(uint32(m.vTimescale)), u32(uint32(mediaDur)), u16(0x55c4), u16(0)))
 	hdlr := fullBox("hdlr", 0, 0, cat([]byte("mhlr"), []byte("vide"), make([]byte, 12), pstr("VideoHandler")))
 
-	avcC := box("avcC", cat([]byte{1, m.sps[1], m.sps[2], m.sps[3], 0xff, 0xe1},
-		u16(uint16(len(m.sps))), m.sps, []byte{1}, u16(uint16(len(m.pps))), m.pps))
+	entry, conf := "avc1", []byte(nil)
+	if m.codec == codecH265 {
+		entry, conf = "hvc1", box("hvcC", m.hvcC())
+	} else {
+		conf = box("avcC", cat([]byte{1, m.sps[1], m.sps[2], m.sps[3], 0xff, 0xe1},
+			u16(uint16(len(m.sps))), m.sps, []byte{1}, u16(uint16(len(m.pps))), m.pps))
+	}
 	name := make([]byte, 32)
-	copy(name[1:], "H.264")
-	name[0] = 5
-	avc1 := box("avc1", cat(make([]byte, 6), u16(1), make([]byte, 16),
+	copy(name[1:], m.codec)
+	name[0] = byte(len(m.codec))
+	video := box(entry, cat(make([]byte, 6), u16(1), make([]byte, 16),
 		u16(uint16(m.width)), u16(uint16(m.height)), u32(0x00480000), u32(0x00480000), u32(0), u16(1),
-		name, u16(0x18), u16(0xffff), avcC))
-	stsd := fullBox("stsd", 0, 0, cat(u32(1), avc1))
+		name, u16(0x18), u16(0xffff), conf))
+	stsd := fullBox("stsd", 0, 0, cat(u32(1), video))
 	sttsBody := u32(uint32(len(m.vRuns)))
 	for _, r := range m.vRuns {
 		sttsBody = append(sttsBody, cat(u32(r.count), u32(r.delta))...)
@@ -258,6 +274,22 @@ func (m *movWriter) videoTrak(id, ts uint32, mediaDur, movieDur uint64) []byte {
 	minf := box("minf", cat(vmhd, dataHandler(), dinf(), stbl))
 	mdia := box("mdia", cat(mdhd, hdlr, minf))
 	return box("trak", cat(tkhd, mdia))
+}
+
+// hvcC is the H.265 decoder configuration (ISO/IEC 14496-15): the profile, tier and level,
+// and the parameter sets.
+func (m *movWriter) hvcC() []byte {
+	v, _ := h265SPS(m.sps)
+	if len(v.general) != 12 {
+		v.general = make([]byte, 12)
+	}
+	set := func(kind byte, nal []byte) []byte {
+		return cat([]byte{0x80 | kind}, u16(1), u16(uint16(len(nal))), nal)
+	}
+	return cat([]byte{1}, v.general, u16(0xf000), []byte{0xfc, 0xfc | byte(v.chroma),
+		0xf8 | byte(v.lumaBits), 0xf8 | byte(v.chBits)}, u16(0),
+		[]byte{byte(v.layers)<<3 | v.nested<<2 | 3, 3}, // 4-byte lengths; three kinds of set
+		set(32, m.vps), set(33, m.sps), set(34, m.pps))
 }
 
 func (m *movWriter) audioTrak(id, ts uint32, movieDur uint64) []byte {

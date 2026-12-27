@@ -143,6 +143,7 @@ Search finds places in them too.
 DVR health
 ----------
 The DVR health button shows problems the DVR itself recorded (a camera with no signal,
+a GPS antenna that isn't connected,
 a low-voltage alarm, a storage fault, a mobile module that never connects), a few facts
 (GPS reception, speed alarms, the cameras' resolution and frame rate), and the DVR's own
 log in plain words: click a heading to sort, use the drop-downs or the search box to

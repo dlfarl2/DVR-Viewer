@@ -47,6 +47,8 @@ function healthProblems() {
         if (p >= 50) out.push({ id: 'cam:' + c, level: 'warn', title: t('health.camLost', { cam: camName(c) }), text: t('health.camLostText', { pct: Math.round(p), since }) });
       });
     }
+    const ant = pctOf(r.alarmBits[5], r.reports); // JT/T 808: GNSS antenna not connected or cut
+    if (ant >= 50) out.push({ id: 'gpsant', level: 'warn', title: t('health.gpsAnt'), text: t('health.gpsAntText', { pct: Math.round(ant) }) });
     const volt = pctOf(r.alarmBits[7], r.reports);
     if (volt >= 50) out.push({ id: 'volt', level: 'warn', title: t('health.lowVolt'), text: t('health.lowVoltText', { pct: Math.round(volt) }) });
     r.storage.forEach((n, u) => {

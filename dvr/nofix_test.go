@@ -1,6 +1,12 @@
 package dvr
 
-import "testing"
+import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
 
 // frozen makes n seconds at one spot with speed 0, from second t.
 func frozen(t int64, n int, lat, lon float64) []fixPos {
@@ -132,4 +138,85 @@ func TestNoFixFromLog(t *testing.T) {
 	if d := noFix(mid, nil, nil, func(int64, int64) int { return 1 }); count(d) != 10 {
 		t.Errorf("middle stretch: %d dropped, want 10", count(d))
 	}
+}
+
+// No report during a recording, but the ones either side say the GPS had no fix, as with
+// no antenna connected and a recording a few seconds long.
+func TestNoFixBetweenReports(t *testing.T) {
+	bad, good := func(t int64) jtPoint { return jtPoint{T: t} }, func(t int64) jtPoint { return jtPoint{T: t, Status: 2, Sats: 8} }
+	for _, tc := range []struct {
+		name string
+		log  []jtPoint
+		want int
+	}{
+		{"none on both sides", []jtPoint{bad(990), bad(1070)}, 0},
+		{"none before, nothing after", []jtPoint{bad(990)}, 0},
+		{"a fix after", []jtPoint{bad(990), good(1070)}, -1},
+		{"a fix before", []jtPoint{good(990), bad(1070)}, -1},
+		{"too far away", []jtPoint{bad(500), bad(2000)}, -1},
+		{"far before, none after", []jtPoint{good(500), bad(1070)}, 0},
+		{"no reports", nil, -1},
+	} {
+		if v := satVerdict(tc.log, 1000, 1009); v != tc.want {
+			t.Errorf("%s: %d, want %d", tc.name, v, tc.want)
+		}
+	}
+	log := func(from, to int64) int { return satVerdict([]jtPoint{bad(990), bad(1070)}, from, to) }
+	if !wholeNoFix(frozen(1000, 2, 40.1, -105.1), log) {
+		t.Error("two seconds with no fix weren't recognized")
+	}
+	if wholeNoFix(driving(1000, 9, 40.1, -105.1, 30), log) {
+		t.Error("driving taken for no fix")
+	}
+	if wholeNoFix(frozen(1000, 9, 40.1, -105.1), nil) {
+		t.Error("no log, but taken for no fix")
+	}
+}
+
+// A recording that stays in one place at speed 0 is shown nowhere until the location log has
+// been read: only that tells a DVR without a GPS fix from a vehicle standing still.
+func TestNoFixWaitsForLog(t *testing.T) {
+	const n = 60
+	s := NewServer(Options{Version: "test", Platform: "desktop", DataDir: t.TempDir()})
+	c := boxCard(n)
+	one := append([]byte(nil), c.f.(memDisk).b[12:33]...) // the first position, everywhere
+	for i := 0; i < 2*n; i++ {
+		copy(c.f.(memDisk).b[i*packetSize+12:], one)
+	}
+	s.card = c
+	rec := c.byID[1]
+	start := rec.Start.Unix()
+	from, to := rec.Start, rec.Start.Add(n*time.Second)
+
+	shown := func() (track, pending, drive, box, export, search bool) {
+		w := httptest.NewRecorder()
+		s.mux.ServeHTTP(w, httptest.NewRequest("GET", "/api/track?id=1", nil))
+		var j struct {
+			Points  []TrackPoint
+			Pending bool
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &j); err != nil {
+			t.Fatalf("%v: %s", err, w.Body)
+		}
+		ctx := context.Background()
+		return len(j.Points) > 0, j.Pending, len(s.driveTracks(ctx, []int{1}, false)[0]) > 0,
+			s.driveBox(ctx, []int{1}) != nil, len(c.trackBetween(from, to, s.fixLog)) > 0, len(s.index().snapshot()) > 0
+	}
+	check := func(name string, want, wantPending bool) {
+		t.Helper()
+		track, pending, drive, box, export, search := shown()
+		if track != want || drive != want || box != want || export != want || search != want || pending != wantPending {
+			t.Errorf("%s: track %v, drive %v, box %v, export %v, search %v (want %v); pending %v (want %v)",
+				name, track, drive, box, export, search, want, pending, wantPending)
+		}
+	}
+	s.rep = &cardReports{card: c, running: true}
+	if s.driveBox(context.Background(), []int{1}) != nil { // sampled from the card: not indexed yet
+		t.Error("the drive's area has it before the log is read")
+	}
+	check("log being read", false, true)
+	s.rep = &cardReports{card: c, done: true, pts: []jtPoint{{T: start + 10}, {T: start + 40}}}
+	check("no fix", false, false)
+	s.rep = &cardReports{card: c, done: true, pts: []jtPoint{{T: start + 10, Status: 2, Sats: 9}, {T: start + 40, Status: 2, Sats: 9}}}
+	check("standing still", true, false)
 }

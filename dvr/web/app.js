@@ -56,6 +56,7 @@ const ERRORS = [
   [/^end time must look like/, 'err.endForm'],
   [/^no video frames in the selected range$/, 'err.noFrames'],
   [/^no such recording$/, 'err.noSuchRec'],
+  [/^some of these recordings are H\.264 video and some H\.265/, 'err.mixedCodecs'],
   [/^no video for this camera at that point$/, 'err.noVideoPoint'],
   [/^permission denied opening (?<path>.*?)\. (?<hint>.*)$/s, 'err.permission'],
   [/^couldn't check for updates: (?<msg>.*)$/s, 'err.updCheck'],
@@ -986,6 +987,100 @@ function camerasToShow(r) {
   return tg;
 }
 
+// H.265 (HEVC) plays only where the device has a decoder for it.
+const H265_TYPE = 'video/mp4; codecs="hvc1.1.6.H123.0"';
+const canPlayCodec = (codec) => codec !== 'H.265' || (!!window.MediaSource && MediaSource.isTypeSupported(H265_TYPE));
+
+// Opens a camera's player once its format and frame rate are known (they can differ from
+// camera to camera). JMuxer must not be fed until its MediaSource is open (p.ready), or no
+// buffer is ever created.
+function openPlayer(p, fps, codec) {
+  const open = new Promise((res) => {
+    p.jm = new JMuxer({ node: p.video, mode: 'video', videoCodec: codec === 'H.265' ? 'H265' : 'H264', fps, flushingTime: 100, clearBuffer: true, debug: !!window.__dbg, onReady: () => res() });
+  });
+  if (codec === 'H.265') fixH265Size(p.jm);
+  p.ready = Promise.race([open, sleep(5000)]);
+  p.fps = fps; p.fed = 0; // fed: milliseconds of video given to the player so far
+}
+
+// The picture size and color format in an H.265 SPS (its bytes, with the 2-byte NAL header).
+function h265Size(nal) {
+  const b = []; // without the "emulation prevention" 3s
+  for (let i = 2, zeros = 0; i < nal.length; i++) {
+    if (zeros >= 2 && nal[i] === 3) { zeros = 0; continue; }
+    zeros = nal[i] ? 0 : zeros + 1; b.push(nal[i]);
+  }
+  let pos = 0;
+  const bit = () => ((b[pos >> 3] || 0) >> (7 - (pos++ & 7))) & 1;
+  const bits = (n) => { let v = 0; while (n--) v = v * 2 + bit(); return v; };
+  const ue = () => { let n = 0; while (n < 32 && !bit()) n++; return 2 ** n - 1 + bits(n); };
+  bits(4); const layers = bits(3); bits(1);
+  pos += 96; // general profile, tier and level
+  const sub = [];
+  for (let i = 0; i < layers; i++) sub.push([bit(), bit()]);
+  if (layers) pos += 2 * (8 - layers);
+  for (const [profile, level] of sub) pos += (profile ? 88 : 0) + (level ? 8 : 0);
+  ue(); const chroma = ue(); if (chroma === 3) bit();
+  let w = ue(), h = ue();
+  if (bit()) { const x = chroma === 1 || chroma === 2 ? 2 : 1, y = chroma === 1 ? 2 : 1; w -= x * (ue() + ue()); h -= y * (ue() + ue()); }
+  return { w, h, chroma };
+}
+
+// JMuxer misreads the size when the SPS describes temporal layers, as the DVR's do (it
+// makes 1920x1080 into 63x16, and Safari then shows a corner of the picture): correct it.
+function fixH265Size(jm) {
+  const tr = jm.remuxController && jm.remuxController.tracks.video;
+  if (!tr || !tr.parseSPS) return;
+  const parse = tr.parseSPS;
+  tr.parseSPS = function (nal) {
+    parse.call(this, nal);
+    const z = h265Size(nal);
+    if (z.w < 16 || z.h < 16 || z.w > 8192 || z.h > 8192) return;
+    this.mp4track.width = z.w; this.mp4track.height = z.h;
+    this.mp4track.hvcC.chroma_format_idc = z.chroma;
+  };
+}
+
+// JMuxer gives every frame a whole number of milliseconds: at 30 frames a second that is 33
+// instead of 33.3, and the picture would run ahead of the clock by 3 s in 5 minutes. Switch
+// between the two whole numbers either side so the total stays right.
+function feedVideo(p, data) {
+  const tr = p.jm.remuxController && p.jm.remuxController.tracks.video, exact = 1000 / p.fps;
+  if (!tr || Number.isInteger(exact)) { p.jm.feed({ video: data }); return; }
+  const before = tr.kfCounter;
+  tr.frameDuration = p.fed < before * exact ? Math.ceil(exact) : Math.floor(exact);
+  p.jm.feed({ video: data });
+  p.fed += (tr.kfCounter - before) * tr.frameDuration;
+}
+
+// A camera in a format this device can't play: say so, unless another camera is showing.
+function noDecoder(s, cam, codec) {
+  s.players[cam].noDecoder = true;
+  if (s.master === null) showOverlay(t('play.noDecoder', { codec }), true);
+  if (s.cams.every((c) => s.players[c].noDecoder)) { s.stopped = true; s.ctrl.abort(); }
+}
+
+// JMuxer calls H.265 video "hev1" inside the file while announcing it as "hvc1"; Apple's
+// player only takes the name it was told. Give the start of each H.265 file the right one.
+if (window.MediaSource) {
+  const add = MediaSource.prototype.addSourceBuffer;
+  MediaSource.prototype.addSourceBuffer = function (type) {
+    const sb = add.call(this, type);
+    if (!/hvc1/.test(type)) return sb;
+    const append = sb.appendBuffer;
+    sb.appendBuffer = function (data) {
+      const b = data instanceof Uint8Array ? data : new Uint8Array(data);
+      if (b.length > 8 && b[4] === 0x66 && b[5] === 0x74) { // "ftyp": the header, sent first
+        for (let i = 8; i + 4 <= Math.min(b.length, 4096); i++) {
+          if (b[i] === 0x68 && b[i + 1] === 0x65 && b[i + 2] === 0x76 && b[i + 3] === 0x31) { b[i + 1] = 0x76; b[i + 2] = 0x63; break; }
+        }
+      }
+      return append.call(this, b);
+    };
+    return sb;
+  };
+}
+
 async function startPlayback(offset) {
   stopPlayback();
   const r = state.current;
@@ -1006,15 +1101,8 @@ async function startPlayback(offset) {
     showOverlay(t('play.camError', { who: grid ? t('cam.cameras') : camName(cams[0]), msg: body.error ? errorText(body.error) : t('play.noVideoHere') }), true);
     return;
   }
-  const fps = Number(resp.headers.get('X-Fps')) || 25;
   const recStart = parseTime(r.start);
-  // JMuxer must not be fed until its MediaSource is open (onReady), or no buffer is ever created.
-  const readies = cams.map((c) => new Promise((res) => {
-    s.players[c] = { video: videos[c], base: 0, started: false, playing: false };
-    s.players[c].jm = new JMuxer({ node: videos[c], mode: 'video', fps, flushingTime: 100, clearBuffer: true, debug: !!window.__dbg, onReady: () => res() });
-  }));
-  await Promise.race([Promise.all(readies), sleep(5000)]);
-  if (s.stopped) return;
+  for (const c of cams) s.players[c] = { video: videos[c], base: 0, started: false, playing: false, jm: null, ready: null };
   const reader = resp.body.getReader();
   s.audios = {}; // camera -> AudioTrack: the sound recorded with each camera
   showSoundCams(s);
@@ -1044,12 +1132,17 @@ async function startPlayback(offset) {
           s.audios[cam].add(data);
         }
         else if (kind === 83 /* S */ && s.players[cam]) {
-          const p = s.players[cam];
-          p.base = (parseTime(text.decode(data)) - recStart) / 1000;
-          p.started = true;
-          if (s.master === null) {
-            s.master = cam; s.video = p.video; s.base = p.base; s.startDate = parseTime(text.decode(data));
-            p.video.id = 'video';
+          const [start, fps, codec] = text.decode(data).split('|');
+          if (!canPlayCodec(codec)) { noDecoder(s, cam, codec); }
+          else {
+            const p = s.players[cam];
+            openPlayer(p, Number(fps) || 25, codec);
+            p.base = (parseTime(start) - recStart) / 1000;
+            p.started = true;
+            if (s.master === null) {
+              s.master = cam; s.video = p.video; s.base = p.base; s.startDate = parseTime(start);
+              p.video.id = 'video';
+            }
           }
         }
         pos += 6 + len;
@@ -1057,8 +1150,10 @@ async function startPlayback(offset) {
       pending = buf.slice(pos);
       for (const [cam, data] of feeds) {
         const p = s.players[cam];
-        if (!p) continue;
-        p.jm.feed({ video: data });
+        if (!p || !p.jm) continue;
+        await p.ready;
+        if (s.stopped) return;
+        feedVideo(p, data);
         if (!p.playing) {
           p.playing = true;
           setTimeout(() => {
@@ -1527,6 +1622,7 @@ const sideBySide = () => state.ffmpeg && exportCams().length > 1 && document.que
 const isCombined = sideBySide; // one video with several cameras
 const drawsIntoPicture = () => state.ffmpeg && ($('expOverlay').checked || $('expMap').checked);
 const reencodes = () => sideBySide() || drawsIntoPicture();
+const savesSpace = () => !reencodes() && $('expReencode').checked && state.ffmpeg; // each camera re-encoded smaller
 const mapTicked = () => $('expMap').checked && state.ffmpeg;
 const chosenMapPos = () => (mapTicked() ? currentVariant().split(':')[1] || 'right' : '');
 // The map position actually used (see effectiveMapPos).
@@ -1727,16 +1823,17 @@ function updateCombineUI() {
   $('camsModeSection').hidden = n < 2;
   renderLayoutCards();
   updateLayoutUI();
-  const re = reencodes();
+  const re = reencodes(), small = savesSpace();
   $('filesOpts').hidden = re;
-  $('resultKind').textContent = t(re ? (sideBySide() ? 'exp.resOneReenc' : 'exp.resReencFiles') : 'exp.resOriginal');
-  $('resultTag').textContent = t(re ? 'exp.resReencTag' : 'exp.resCopied');
-  $('resultTag').classList.toggle('orig', !re);
+  $('resultKind').textContent = t(re ? (sideBySide() ? 'exp.resOneReenc' : 'exp.resReencFiles') : small ? 'exp.resSmaller' : 'exp.resOriginal');
+  $('resultTag').textContent = t(re || small ? 'exp.resReencTag' : 'exp.resCopied');
+  $('resultTag').classList.toggle('orig', !re && !small);
   // e.g. "The date, time, speed and map are drawn into the picture, so the video is re-encoded."
   const ts = $('expOverlay').checked, mp = $('expMap').checked;
   const what = ts && mp ? 'All' : ts ? 'Ts' : 'Map';
   const each = !sideBySide() && exportCams().length > 1 ? 'Each' : '';
-  $('resultWhy').textContent = t(!re ? 'exp.whyCopied'
+  $('resultWhy').textContent = t(small ? 'exp.whySmaller'
+    : !re ? 'exp.whyCopied'
     : drawsIntoPicture() && sideBySide() ? `exp.whySide${what}`
     : drawsIntoPicture() ? `exp.why${what}${each}`
     : 'exp.whySide');
@@ -1759,7 +1856,7 @@ const SIZE_OPTIONS = {
 const optText = (k) => (k.startsWith('exp.') ? t(k) : k);
 function updateQualityUI() {
   const re = reencodes();
-  const save = !re && $('expReencode').checked && state.ffmpeg;
+  const save = savesSpace();
   $('qualityBox').hidden = !(re || save);
   const kind = re ? 'combined' : 'single';
   const sel = $('expSize');
@@ -1843,7 +1940,7 @@ function updateExportSummary() {
         t(cams.length > 1 ? 'sum.aboutEach' : 'sum.about', { size: fmtMB(videoMB(pic, secs)) })].join(dot);
     } else {
       const ext = document.querySelector('input[name=expFormat]:checked').value;
-      const re = $('expReencode').checked && state.ffmpeg;
+      const re = savesSpace();
       text = [t('sum.files', { n: cams.length }), fmtDur(secs), '.' + ext, t(re ? 'sum.smaller' : 'sum.original')].join(dot);
     }
   }
@@ -1851,7 +1948,7 @@ function updateExportSummary() {
   sum.classList.toggle('bad', bad);
   if (!exportJob || exportJob.state !== 'running') $('expStart').disabled = bad;
 }
-$('expReencode').onchange = () => { localStorage.setItem('expReencode', $('expReencode').checked ? '1' : '0'); updateQualityUI(); };
+$('expReencode').onchange = () => { localStorage.setItem('expReencode', $('expReencode').checked ? '1' : '0'); updateCombineUI(); };
 $('expQuality').onchange = () => { localStorage.setItem('expQuality', $('expQuality').value); updateQualityNote(); };
 $('expSize').onchange = () => { localStorage.setItem('expSize-' + $('expSize').dataset.kind, $('expSize').value); updateQualityNote(); };
 $('expCams').addEventListener('change', () => updateCombineUI());
@@ -1868,7 +1965,7 @@ $('expStart').onclick = async () => {
     mapPos: mapPos(), layout: sideBySide() ? currentLayout() : '', main: Number($('expMain').value || cams[0]),
     tileUrl: tileUrl(), mph: useMph(),
     audio: $('expAudio').checked, soundCam: session && soundCamOf(session) !== null ? soundCamOf(session) + 1 : 0, format: document.querySelector('input[name=expFormat]:checked').value,
-    reencode: !reencodes() && $('expReencode').checked && state.ffmpeg, quality: $('expQuality').value, size: $('expSize').value,
+    reencode: savesSpace(), quality: $('expQuality').value, size: $('expSize').value,
   };
   if (exportJoined) {
     body.segments = sortedSel().map((it) => ({ from: it.from, to: it.to, label: shown(it.from), labelOffset: offsetFor(it.from) }));
@@ -2213,7 +2310,7 @@ function clearTrack() {
   // connections to the app, and requests nobody wants any more would hold them up.
   if (mapState.abort) mapState.abort.abort();
   mapState.abort = new AbortController();
-  mapState.track = null; mapState.forId = null; mapState.lastIdx = -1; mapState.noGpsFor = null;
+  mapState.track = null; mapState.forId = null; mapState.lastIdx = -1; mapState.noGpsFor = null; mapState.pending = null;
   mapState.sats = null; clearTimeout(mapState.satsTimer);
   clearRouteLayers();
   setTrackViz(null); // events.js
@@ -2227,11 +2324,14 @@ async function loadTrack(r) {
   clearTrack();
   loadDriveBox(r);
   let pts = [];
-  let events = [];
-  try { const j = await api(`/api/track?id=${r.id}&${sensQuery()}`, { signal: mapState.abort.signal }); pts = j.points || []; events = j.events || []; } catch (_) {}
+  let events = [], pending = false;
+  try { const j = await api(`/api/track?id=${r.id}&${sensQuery()}`, { signal: mapState.abort.signal }); pts = j.points || []; events = j.events || []; pending = !!j.pending; } catch (_) {}
   if (state.current !== r) return;
+  mapState.pending = pending ? r.id : null;
   loadSats(r);
   setTrackViz(r, pts, events); // the speed curve and events on the progress bar (events.js)
+  // Whether the GPS had a fix isn't known yet: loadSats loads the track again when it is.
+  if (pending) return;
   if (!pts.length) { $('mapBtn').title = t('play.noGps'); mapState.noGpsFor = r.id; mapWinChanged(); return; }
   mapState.track = pts; mapState.forId = r.id;
   $('mapBtn').disabled = false;
@@ -2268,7 +2368,9 @@ async function loadSats(r) {
   try { j = await api(`/api/sats?id=${r.id}`, { signal: mapState.abort.signal }); } catch (_) { return; }
   if (state.current !== r) return;
   mapState.sats = { id: r.id, pts: j.sats || [] };
-  if (!j.done) mapState.satsTimer = setTimeout(() => { if (state.current === r) loadSats(r); }, 10000);
+  const waiting = mapState.pending === r.id;
+  if (!j.done) mapState.satsTimer = setTimeout(() => { if (state.current === r) loadSats(r); }, waiting ? 2000 : 10000);
+  else if (waiting) loadTrack(r);
 }
 // The satellites in use at a moment of the recording playing: the latest report at most
 // 30 s before it, else null (not known).

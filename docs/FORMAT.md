@@ -16,6 +16,7 @@ itself. All sector numbers are 512-byte sectors from the start of the card. Valu
 ## Master header: sector 20480000
 
 Where the header is: every card seen so far has it at sector 20480000 (about 10.5 GB in).
+Where it goes on a card smaller than that isn't known.
 DvrPlayer looks in four places, in this order, and uses the first sector whose bytes 0-7
 are `Teswell ` (with a trailing space): sectors **0, 204800 (100 MiB in), 20480000 and
 512000000 (about 262 GB in)**. DVR Viewer tries the same places in the same order. The other
@@ -128,7 +129,7 @@ Observed: the previous pass's entries can outnumber the current pass's.
 | 8 | Camera index (0-based) |
 | 10-11 | Audio byte count (u16 LE) |
 | 35 | Frame rate |
-| 64 to 65536-audio | Video: H.264 Annex B elementary stream for that camera |
+| 64 to 65536-audio | Video: H.264 or H.265 (Annex B) elementary stream for that camera (see below) |
 | last `audio` bytes | Audio: 324-byte blocks = 4-byte header + 320 bytes G.711 A-law, 8 kHz mono (40 ms) |
 
 Packets from all cameras are interleaved. Every packet header also carries the GPS fix
@@ -167,7 +168,9 @@ next at highway speed (vibration). Both show when braking happens; how hard is u
 
 GPS without a fix (*observed*): the DVR keeps writing the last position, unchanged, with a
 speed of 0 (for minutes after starting, sometimes) and marks it valid; nothing in the header
-tells it apart. After stopping or losing the fix it can also repeat the last speed for a
+tells it apart. With no GPS antenna connected, every packet had one fixed position (the
+maker's, in China) with a speed of 0, and every tracking report had no fix.
+After stopping or losing the fix it can also repeat the last speed for a
 few seconds while the position stays put, then write 0. See `dvr/nofix.go`.
 
 The speed (byte 34) lags the position badly around stops (*observed*): at brief stops at
@@ -243,6 +246,22 @@ Messages (byte 10), from DvrPlayer's log view:
 device and start record; while driving, 4G power off / 4G start OK / SIM card detected
 repeat every 203 s. No stop-record entries: power is simply cut.
 
+## H.264 and H.265 video
+
+"Code Fmt" in the recorder's Codec menu, set for each camera. The packets are the same for
+both; only the video in them differs. *Observed* for H.265: Main profile, high tier, level
+4.1, no B-frames; each keyframe comes after its own VPS, SPS and PPS; the SPS describes
+three temporal layers, so 16 bits of layer flags follow the profile and level (a reader
+that skips that gets the picture size wrong: JMuxer reads 1920x1080 as 63x16, see
+`fixH265Size` in `app.js`). Keyframes are "I Interval" frames apart (50 by default), which
+is as near as playback can start to a chosen moment: under 2 s at 30 fps, 10 s at 5 fps.
+
+Byte 35 (frame rate) can differ from camera to camera: an input with no camera connected is
+recorded as a blank picture at 25 while the cameras run at 30. Whether a camera's sound is
+recorded is also a setting for each camera ("Audio" in the same menu), so recordings on one
+card can have sound on different cameras, whatever their video format; with it on, an input
+with no camera gives only faint noise.
+
 ## Queued tracking reports: area at header byte 72 (*observed*)
 
 The DVR keeps JT/T 808 location reports for a tracking server here, whether or not it can
@@ -252,7 +271,7 @@ information" body (all big-endian):
 
 | Bytes | Meaning |
 |---|---|
-| 0-3 | Alarm flags (JT/T 808 bits, e.g. 0x2 overspeed, 0x80 power under-voltage, 0x800 camera fault) |
+| 0-3 | Alarm flags (JT/T 808 bits, e.g. 0x2 overspeed, 0x20 GPS antenna not connected, 0x80 power under-voltage, 0x800 camera fault) |
 | 4-7 | Status flags (bit 0 ACC, bit 1 located, bit 2 south, bit 3 west) |
 | 8-11 | Latitude, millionths of a degree |
 | 12-15 | Longitude, millionths of a degree |

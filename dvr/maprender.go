@@ -358,11 +358,15 @@ func (m *mapRenderer) frame(t time.Time) *image.RGBA {
 }
 
 // trackBetween collects GPS fixes from from to to across recordings.
-func (c *Card) trackBetween(from, to time.Time) []geoPoint {
+// A recording without a GPS fix (nofix.go) is left out when fixLog is given.
+func (c *Card) trackBetween(from, to time.Time, fixLog func() fixVerdict) []geoPoint {
 	var out []geoPoint
 	for _, r := range c.recordingsIn(from.Add(-5*time.Second), to.Add(5*time.Second)) {
 		pts, err := c.Track(r.ID)
 		if err != nil {
+			continue
+		}
+		if fixLog != nil && notShown(trackFixes(r, pts), fixLog()) {
 			continue
 		}
 		for _, p := range pts {

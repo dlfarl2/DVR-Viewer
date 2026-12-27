@@ -47,6 +47,9 @@ func (s *Server) driveBox(ctx context.Context, ids []int) geoBox {
 			ir := x.recs[recKey(r)]
 			x.mu.RUnlock()
 			if ir != nil {
+				if notShown(ir.fixes(), log) {
+					continue
+				}
 				for k := 0; k < ir.n(); k++ {
 					_, lat, lon, _ := ir.at(k)
 					box.add(lat, lon)
@@ -60,6 +63,7 @@ func (s *Server) driveBox(ctx context.Context, ids []int) geoBox {
 		s.act.touch()
 		c.measure(r)
 		n := min(reads, r.nPackets)
+		var got []fixPos
 		for k := 0; k < n; k++ {
 			i := 0
 			if n > 1 {
@@ -70,7 +74,7 @@ func (s *Server) driveBox(ctx context.Context, ids []int) geoBox {
 				break
 			}
 			t, ok := parseTime(h[2:8])
-			lat, lon, _, _, fix := parseGPS(h)
+			lat, lon, kmh, _, fix := parseGPS(h)
 			if !ok || !fix || t.Before(r.Start.Add(-60e9)) {
 				continue
 			}
@@ -78,7 +82,13 @@ func (s *Server) driveBox(ctx context.Context, ids []int) geoBox {
 			if log != nil && log(t.Unix()-15, t.Unix()+15) == 0 {
 				continue
 			}
-			box.add(round6(lat), round6(lon))
+			got = append(got, fixPos{T: t.Unix(), Lat: round6(lat), Lon: round6(lon), Kmh: kmh})
+		}
+		if notShown(got, log) {
+			continue
+		}
+		for _, p := range got {
+			box.add(p.Lat, p.Lon)
 		}
 	}
 	return box

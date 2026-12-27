@@ -116,6 +116,9 @@ type placeIndex struct {
 	// extra gives more positions to search (drives known only from the DVR's tracking
 	// reports, keyed "route:<start>"); may be nil.
 	extra func() []*idxRec
+	// fixLog gives the location log's verdict on GPS fixes (nofix.go), nil until the log
+	// has been read; may itself be nil.
+	fixLog func() fixVerdict
 
 	mu       sync.RWMutex
 	recs     map[string]*idxRec // by recording key
@@ -345,7 +348,7 @@ func (x *placeIndex) run(ctx context.Context, done chan struct{}) {
 	defer close(done)
 	defer func() {
 		x.mu.Lock()
-		x.running, x.cancel = false, nil
+		x.running = false // cancel and done stay, so stop also waits for the save below
 		x.mu.Unlock()
 		x.save()
 	}()
@@ -398,12 +401,19 @@ func (x *placeIndex) run(ctx context.Context, done chan struct{}) {
 	}
 }
 
-// snapshot returns the indexed recordings with positions, oldest first.
+// snapshot returns the indexed recordings with positions, oldest first. A recording made
+// with no GPS fix at all is left out: its one position isn't where the vehicle was (so is
+// one that may have been, until the location log has been read).
 func (x *placeIndex) snapshot() []*idxRec {
+	var log fixVerdict
+	check := x.fixLog != nil
+	if check {
+		log = x.fixLog()
+	}
 	x.mu.RLock()
 	out := make([]*idxRec, 0, len(x.recs))
 	for _, r := range x.recs {
-		if r.n() > 0 {
+		if r.n() > 0 && !(check && notShown(r.fixes(), log)) {
 			out = append(out, r)
 		}
 	}
