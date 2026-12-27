@@ -119,7 +119,9 @@ when the alarm starts, the log has "Input alarm" (6) and "Start record" with cat
 recording in progress ends and a type-6 one begins; when the alarm ends, another "Start
 record" with category 1 and a normal recording. Other than that recording and its counters
 nothing in the master header changed: no second (locked) header, bytes 80-95 still 0. The
-recording list's entry has nothing else in it either.
+recording list's entry has nothing else in it either, and neither do its packets, compared
+with the recordings before and after, except byte 45 (below), which follows the input: the
+alarm recording goes on for about 30 s after the input goes off ("Event REC time").
 
 On the first card seen, 1 and 3 were the only values: every drive (98 of 98) ends with a type-3
 recording, and no type-1 recording is followed by a gap. Normal recordings are 4:48 long.
@@ -151,6 +153,7 @@ Packets from all cameras are interleaved. Every packet header also carries the G
 | 51 | Heading / 2, degrees clockwise from north |
 | 52, 53, 54 | G-sensor, signed bytes (int8) |
 | 36-43 | Vehicle label (as in the recording list) |
+| 45 | *Observed*: 1 while alarm input 1 is on, else 0 (probably a bitmask, one bit an input) |
 | 48 | *Observed*: usually 0, now and then 100; meaning unknown |
 
 G-sensor: DvrPlayer reads bytes 52-54 as signed values and plots them as three series in
