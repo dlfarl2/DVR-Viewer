@@ -101,6 +101,7 @@ Recording types (byte 2), as DvrPlayer labels them:
 | 3 | Power failure: the recording cut short when power was lost |
 | 4, 5 | "Record" |
 | 6 | Real-time alarm: an alarm while recording all the time. DvrPlayer labels it as real-time |
+| 7 | Timed: "Record mode" isn't real-time and the hour is a "Timer" one in "Schedule" (*observed*; the settings are inferred) |
 
 DvrPlayer's file list adds a letter to each recording's name from the low 4 bits of byte 2
 (read from its code; the manual lists `_P`, `_E` and `_S`):
@@ -123,12 +124,13 @@ recording in progress ends and a type-6 one begins; when the alarm ends, another
 record" with category 1 and a normal recording. Other than that recording and its counters
 nothing in the master header changed: no second (locked) header, bytes 80-95 still 0. The
 recording list's entry has nothing else in it either, and neither do its packets, compared
-with the recordings before and after, except byte 45 (below), which follows the input: the
+with the recordings before and after, except byte 45 (below), which followed the input in this test: the
 alarm recording goes on for about 30 s after the input goes off ("Event REC time"). The
 recorder's own Playback list names it `_E`, with no sign of a lock. So this recorder
 (firmware C:V3.3) either doesn't lock the video, or decides from the type when it comes
 round to recording over it; which isn't known. The same with "Lock" on and "Alarm" and
-"Linkage" off. Not tried: "Record mode" set to events only, or alarm hours in "Schedule".
+"Linkage" off, and in a timed recording (type 7), where an alarm's recording is type 6 too.
+Not tried: alarm hours in "Schedule", and a card that has filled up.
 
 When the power goes off during a type-6 recording, the recorder makes it type 3 at its next
 start, and nothing in the list says it was an alarm's. Its "Start record" log entry still
@@ -166,7 +168,7 @@ Packets from all cameras are interleaved. Every packet header also carries the G
 | 51 | Heading / 2, degrees clockwise from north |
 | 52, 53, 54 | G-sensor, signed bytes (int8) |
 | 36-43 | Vehicle label (as in the recording list) |
-| 45 | *Observed*: 1 while alarm input 1 is on, else 0 (probably a bitmask, one bit an input) |
+| 45 | *Observed*: 1 while alarm input 1 was on in one test, 0 in later alarms from the same input, so it depends on a setting too (perhaps the sensor's "Alarm", on only in the first) |
 | 48 | *Observed*: usually 0, now and then 100; meaning unknown |
 
 G-sensor: DvrPlayer reads bytes 52-54 as signed values and plots them as three series in
