@@ -67,6 +67,9 @@ second, smaller copy of the video. Where it is stored isn't known.
 
 ## Locked recordings (from DvrPlayer's code, not seen on a card)
 
+A recorder with "Lock" on didn't write any of this for a real alarm recording (see type 6
+under "Recording list"); others may.
+
 In storage mode 1, DvrPlayer reads a u32 LE from bytes 81-84 of the master header (as its
 code reads it; byte 80 may be a flag). If the sector it points to starts `Teswell `, that
 sector is a second header with the same layout (recording list at its byte 36 and so on),
@@ -121,7 +124,10 @@ record" with category 1 and a normal recording. Other than that recording and it
 nothing in the master header changed: no second (locked) header, bytes 80-95 still 0. The
 recording list's entry has nothing else in it either, and neither do its packets, compared
 with the recordings before and after, except byte 45 (below), which follows the input: the
-alarm recording goes on for about 30 s after the input goes off ("Event REC time").
+alarm recording goes on for about 30 s after the input goes off ("Event REC time"). The
+recorder's own Playback list names it `_E`, with no sign of a lock. So this recorder
+(firmware C:V3.3) either doesn't lock the video, or decides from the type when it comes
+round to recording over it; which isn't known.
 
 On the first card seen, 1 and 3 were the only values: every drive (98 of 98) ends with a type-3
 recording, and no type-1 recording is followed by a gap. Normal recordings are 4:48 long.
