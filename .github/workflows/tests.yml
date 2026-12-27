@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,4 +39,5 @@ jobs:
         if: runner.os == 'Linux'
         timeout-minutes: 10
         run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
-      - run: go test -v -timeout 20m -run TestZZ ./dvr
+      - run: go vet ./...
+      - run: go test -v -timeout 20m ./...

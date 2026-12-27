@@ -250,11 +250,19 @@ func TestIndexDoesNotBlock(t *testing.T) {
 		_ = before
 		return worst
 	}
-	without := start(false)
-	with := start(true)
-	t.Logf("stream start: %v without indexing, %v while indexing", without, with)
-	if with > without+100*time.Millisecond {
-		t.Fatalf("indexing slowed starting a video: %v vs %v", with, without)
+	// A busy computer can hold up any one start (GitHub's Macs now and then take 50 ms over
+	// a 2 ms wait), so only a delay that comes back every time counts.
+	const tries = 3
+	for i := 1; ; i++ {
+		without := start(false)
+		with := start(true)
+		t.Logf("stream start: %v without indexing, %v while indexing", without, with)
+		if with <= without+100*time.Millisecond {
+			break
+		}
+		if i == tries {
+			t.Fatalf("indexing slowed starting a video %d times in a row: %v vs %v", tries, with, without)
+		}
 	}
 }
 
