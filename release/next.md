@@ -1,20 +1,22 @@
-# 0.3.0
+# 0.4.0
 
-- **A new phone layout (Android).** Two screens: **Browse** has the calendar, search and the
-  day's drives; tap a recording to open **Watch**, with the video, its controls, Mark
-  start / Mark end, Export clip and the map. The calendar button (or Back) returns to Browse
-  where you left it. Turn the phone sideways while watching and the video fills the screen;
-  the controls fade while it plays and a tap brings them back. The top bar is slimmer,
-  buttons are easier to tap, and the map moves with two fingers so one finger scrolls the
-  page.
-- **Locked recordings are shown.** The DVR can keep some recordings, such as an alarm's
-  video, from being recorded over. They now appear in the list with a lock, and a drive's
-  summary says how many it has.
-- **No more "no GPS fix" at brief stops.** At a light, the DVR's speed can keep showing
-  40 km/h or more for ten seconds or so after the vehicle has stopped, and DVR Viewer took
-  that for a lost GPS fix. It now works the speed out from the vehicle's positions there.
-  Saved places are read again once, the first time a card is opened.
-- **Playback carries on** to the next recording when one stops just short of its end.
-- **The recordings panel button** in the top bar is now an icon (the R key still works).
-- **More cards should open:** DVR Viewer now looks for the recordings in every place the
-  DVR maker's own player does.
+- **H.265 recordings play and export.** If your DVR's **Code Fmt** is set to H.265, its
+  recordings now work like H.264 ones, and a card can hold both. Playing them needs a device
+  with an H.265 decoder: Macs have one, and so do most phones and many PCs. Where it's
+  missing, DVR Viewer says so. On Windows, installing **HEVC Video Extensions** from the
+  Microsoft Store may help.
+- **Exporting H.265:** clips keep the DVR's original video. For someone whose device can't
+  play it, check **Save space (re-encode)** to make an H.264 video instead (on a computer,
+  with ffmpeg installed).
+- **No more wrong place on the map without GPS.** With no GPS fix, some DVRs record a
+  position in China. Recordings made without a fix no longer show it on the map, in place
+  search or in exported videos. If a recording stays in one spot, its map now waits until
+  the DVR's log has been read, which can take a few minutes the first time you open a card.
+- **DVR health warns when the GPS antenna isn't connected.**
+- **More alarm recordings are marked Alarm:** those set off by something wired to the DVR's
+  alarm inputs, and those cut short because the power went off.
+- **Video at 30 frames a second stays in step with the clock.** It used to run about 3
+  seconds ahead over 5 minutes.
+- **The export window** now says that cameras are re-encoded when **Save space** is checked,
+  instead of "copied as recorded".
+- **Windows:** clearing the saved data no longer fails if the app is saving at that moment.
