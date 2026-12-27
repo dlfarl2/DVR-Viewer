@@ -274,8 +274,10 @@ repeat every 203 s. No stop-record entries: power is simply cut.
 
 ## H.264 and H.265 video
 
-"Code Fmt" in the recorder's Codec menu, set for each camera. The packets are the same for
-both; only the video in them differs. *Observed* for H.265: Main profile, high tier, level
+"Code Fmt" in the recorder's Codec menu: one setting for the whole recorder, though it is on
+the same screen as the settings that are separate for each camera (resolution, frame rate,
+quality, audio). A card can hold both formats, from before and after a change. The packets
+are the same for both; only the video in them differs. *Observed* for H.265: Main profile, high tier, level
 4.1, no B-frames; each keyframe comes after its own VPS, SPS and PPS; the SPS describes
 three temporal layers, so 16 bits of layer flags follow the profile and level (a reader
 that skips that gets the picture size wrong: JMuxer reads 1920x1080 as 63x16, see
