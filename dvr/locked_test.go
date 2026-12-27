@@ -73,8 +73,8 @@ func TestLockedRecordings(t *testing.T) {
 			if r.Locked != want {
 				t.Errorf("%s: recording %d locked = %v", name, r.ID, r.Locked)
 			}
-			if (r.Kind == 2) != (r.ID == ids.Alarm) {
-				t.Errorf("%s: recording %d kind %d", name, r.ID, r.Kind)
+			if r.Alarm != (r.ID == ids.Alarm || r.ID == ids.Locked || r.ID == ids.CutAlarm) { // types 2, 6 and 3
+				t.Errorf("%s: recording %d of type %d: alarm = %v", name, r.ID, r.Kind, r.Alarm)
 			}
 		}
 		if r := c.byID[ids.Locked]; len(r.Cameras) != 4 {

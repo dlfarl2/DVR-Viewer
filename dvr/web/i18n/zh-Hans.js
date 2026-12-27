@@ -644,7 +644,7 @@ I18N.messages['zh-Hans'] = {
   "list.powerCut": "{time} 断电 {dur}",
   "list.switchedOff": "{time} 关机",
   "list.alarm": "报警",
-  "list.alarmTitle": "报警录像（G 传感器、限速或移动侦测）",
+  "list.alarmTitle": "报警录像（报警输入、G 传感器、限速或移动侦测）",
   "list.locked": "已锁定",
   "list.lockedN": { other: "{n} 段已锁定" },
   "list.lockedTitle": "已锁定：DVR 不会覆盖这段录像",

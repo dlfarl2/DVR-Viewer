@@ -644,7 +644,7 @@ I18N.messages['pt-BR'] = {
   "list.powerCut": "Sem energia por {dur} às {time}",
   "list.switchedOff": "Desligado às {time}",
   "list.alarm": "Alarme",
-  "list.alarmTitle": "Gravação de alarme (sensor G, limite de velocidade ou movimento)",
+  "list.alarmTitle": "Gravação de alarme (entrada de alarme, sensor G, limite de velocidade ou movimento)",
   "list.locked": "Bloqueada",
   "list.lockedN": { one: "{n} bloqueada", other: "{n} bloqueadas" },
   "list.lockedTitle": "Bloqueada: o DVR não grava por cima desta gravação",

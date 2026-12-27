@@ -644,7 +644,7 @@ I18N.messages.fr = {
   "list.powerCut": "Coupure de courant de {dur} à {time}",
   "list.switchedOff": "Éteint à {time}",
   "list.alarm": "Alarme",
-  "list.alarmTitle": "Enregistrement d'alarme (capteur G, limite de vitesse ou mouvement)",
+  "list.alarmTitle": "Enregistrement d'alarme (entrée d'alarme, capteur G, limite de vitesse ou mouvement)",
   "list.locked": "Verrouillé",
   "list.lockedN": { one: "{n} verrouillé", other: "{n} verrouillés" },
   "list.lockedTitle": "Verrouillé : le DVR n'enregistre pas par-dessus cet enregistrement",

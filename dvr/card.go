@@ -72,8 +72,11 @@ type Recording struct {
 	EndSector   uint32    `json:"-"` // 0 = unknown (still recording when the card was removed)
 	Label       string    `json:"label,omitempty"`
 	// Kind is the recording type from the recording list: 1 normal, 2 alarm (G-sensor,
-	// speed limit or motion), 3 cut short by a power failure (see docs/FORMAT.md).
+	// speed limit or motion), 3 cut short by a power failure, 6 alarm while recording all
+	// the time (see docs/FORMAT.md).
 	Kind int `json:"kind"`
+	// Alarm: made because of an alarm (Kind 2 or 6, or 3 when the log says so).
+	Alarm bool `json:"alarm,omitempty"`
 	// Locked: kept by the recorder from being recorded over (see lockedRecordings).
 	Locked bool `json:"locked,omitempty"`
 
@@ -228,6 +231,7 @@ func (c *Card) loadIndex() error {
 	}
 	if h[511] == 1 {
 		c.Recordings = append(c.Recordings, c.lockedRecordings()...)
+		c.markCutAlarms()
 	}
 	sort.Slice(c.Recordings, func(i, j int) bool { return c.Recordings[i].Start.Before(c.Recordings[j].Start) })
 	for i, r := range c.Recordings {
@@ -254,7 +258,7 @@ func newRecording(e []byte, t time.Time) *Recording {
 	label := string(bytes.TrimRight(bytes.Trim(e[22:28], "\x00"), "\x00"))
 	return &Recording{
 		Start: t, StartSector: binary.LittleEndian.Uint32(e[12:]), EndSector: binary.LittleEndian.Uint32(e[16:]),
-		Cameras: cams, Label: label, Kind: int(e[2]),
+		Cameras: cams, Label: label, Kind: int(e[2]), Alarm: e[2] == 2 || e[2] == 6,
 	}
 }
 
@@ -303,6 +307,34 @@ func (c *Card) lockedRecordings() []*Recording {
 		out = append(out, r)
 	}
 	return out
+}
+
+// markCutAlarms finds the alarm recordings among those cut short by a power failure: the
+// recorder gives those type 3 when it starts again, whatever they were, but its log still
+// has the category (as Kind) each recording started with.
+func (c *Card) markCutAlarms() {
+	var cut []*Recording
+	for _, r := range c.Recordings {
+		if r.Kind == 3 {
+			cut = append(cut, r)
+		}
+	}
+	if len(cut) == 0 {
+		return
+	}
+	began := map[string]bool{}
+	for _, e := range c.DVRLog() {
+		if e.Msg == 2 && (e.Cat == 2 || e.Cat == 6) { // start record, for an alarm
+			began[e.Time] = true
+		}
+	}
+	for _, r := range cut {
+		for d := -1; d <= 1; d++ { // the log can be a second off the recording list
+			if began[r.Start.Add(time.Duration(d)*time.Second).Format(timeLayout)] {
+				r.Alarm = true
+			}
+		}
+	}
 }
 
 func parseTime(b []byte) (time.Time, bool) {

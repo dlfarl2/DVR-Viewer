@@ -644,7 +644,7 @@ I18N.messages.de = {
   "list.powerCut": "Strom {dur} lang weg, um {time}",
   "list.switchedOff": "Ausgeschaltet um {time}",
   "list.alarm": "Alarm",
-  "list.alarmTitle": "Alarmaufnahme (G-Sensor, Tempolimit oder Bewegung)",
+  "list.alarmTitle": "Alarmaufnahme (Alarmeingang, G-Sensor, Tempolimit oder Bewegung)",
   "list.locked": "Gesperrt",
   "list.lockedN": { one: "{n} gesperrt", other: "{n} gesperrt" },
   "list.lockedTitle": "Gesperrt: Der DVR überschreibt diese Aufnahme nicht",

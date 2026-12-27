@@ -41,8 +41,10 @@ const (
 // and is a few seconds long, B ends and C starts with the car standing still; Other is on
 // an earlier day; Gap is the first recording with video after some whose video was
 // recorded over; Extra is anywhere else. Alarm is an alarm recording (it is B) and Locked
-// one the DVR has locked (it is C; B is locked too, as an alarm's video can be).
-type IDs struct{ A, B, C, D, Other, Gap, Extra, Alarm, Locked int }
+// one the DVR has locked (it is C; B is locked too, as an alarm's video can be). C has the
+// other alarm type, the one the DVR gives when it records all the time. CutAlarm
+// was cut short by the power going off: only the log says that it was an alarm recording.
+type IDs struct{ A, B, C, D, Other, Gap, Extra, Alarm, Locked, CutAlarm int }
 
 // Recs gives the recording numbers on the card.
 func Recs() IDs { return synth().ids }
@@ -50,7 +52,7 @@ func Recs() IDs { return synth().ids }
 type synthRec struct {
 	start time.Time
 	secs  int
-	kind  int  // recording type: 1 normal, 2 alarm, 3 cut short by the power going off
+	kind  int  // recording type: 1 normal, 2 alarm, 3 cut short by the power going off, 6 real-time alarm
 	lock  bool // also in the locked-recordings list
 	gone  bool // recorded over: the list has it, the card doesn't
 	drive int
@@ -112,16 +114,17 @@ var (
 )
 
 type synthCard struct {
-	recs   []*synthRec
-	routes []*synthRoute // by drive
-	drives []synthDrive  // every drive, with or without video
-	ids    IDs
-	head   []byte // the header, day index and recording list: 1024 sectors
-	tail   []byte // the DVR log and the tracking reports
-	tailAt int64  // where the tail is, in bytes
-	size   int64
-	gops   [2][][]byte // 1080p and 720p, a keyframe's worth each
-	tone   []byte      // one 40 ms block of A-law sound
+	recs     []*synthRec
+	routes   []*synthRoute // by drive
+	drives   []synthDrive  // every drive, with or without video
+	ids      IDs
+	head     []byte // the header, day index and recording list: 1024 sectors
+	tail     []byte // the DVR log and the tracking reports
+	cutAlarm int    // where CutAlarm starts, seconds from the start of its drive
+	tailAt   int64  // where the tail is, in bytes
+	size     int64
+	gops     [2][][]byte // 1080p and 720p, a keyframe's worth each
+	tone     []byte      // one 40 ms block of A-law sound
 }
 
 type synthDrive struct {
@@ -220,13 +223,14 @@ func buildSynth() *synthCard {
 	add(1, 0, 288, 1, false)   // 3: A
 	add(1, 288, 288, 2, false) // 4: B, an alarm recording, locked
 	locked()
-	add(1, 576, 288, 1, false) // 5: C, locked
+	add(1, 576, 288, 6, false) // 5: C, a real-time alarm recording, locked
 	locked()
 	add(1, 864, 6, 3, false)   // 6: D
 	add(2, 0, 288, 1, false)   // 7
 	add(2, 288, 288, 1, false) // 8
-	add(2, 576, 120, 3, false) // 9
-	c.ids = IDs{A: 3, B: 4, C: 5, D: 6, Other: 2, Gap: 2, Extra: 8, Alarm: 4, Locked: 5}
+	add(2, 576, 120, 3, false) // 9: CutAlarm
+	c.cutAlarm = 576
+	c.ids = IDs{A: 3, B: 4, C: 5, D: 6, Other: 2, Gap: 2, Extra: 8, Alarm: 4, Locked: 5, CutAlarm: 9}
 
 	// Lay the recordings out one after the other from the start of the data area.
 	sector := uint32(synthDataStart)
@@ -305,7 +309,7 @@ func (c *synthCard) buildLog() []byte {
 		copy(e[12:], text)
 		ents = append(ents, e)
 	}
-	for _, d := range c.drives[:3] {
+	for i, d := range c.drives[:3] {
 		add(d.start, 0, 1, 1, "")                      // open device
 		add(d.start, 4, 4, 1, "")                      // video loss, camera 4
 		add(d.start, 0, 2, 1, "")                      // start record
@@ -315,6 +319,11 @@ func (c *synthCard) buildLog() []byte {
 			add(t, 0, 43, 1, "")
 			add(t.Add(4*time.Second), 0, 45, 1, "")
 			add(t.Add(8*time.Second), 0, 44, 1, "")
+		}
+		if i == 2 {
+			t := d.start.Add(time.Duration(c.cutAlarm) * time.Second)
+			add(t, 0, 6, 1, "") // input alarm
+			add(t, 0, 2, 6, "") // start record, real-time alarm
 		}
 	}
 	sectors := (len(ents)*32 + sectorSize - 1) / sectorSize

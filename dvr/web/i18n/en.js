@@ -660,7 +660,7 @@ I18N.messages.en = {
   'list.powerCut': 'Power lost for {dur} at {time}',
   'list.switchedOff': 'Switched off at {time}',
   'list.alarm': 'Alarm',
-  'list.alarmTitle': 'Alarm recording (G-sensor, speed limit or motion)',
+  'list.alarmTitle': 'Alarm recording (alarm input, G-sensor, speed limit or motion)',
   'list.locked': 'Locked',
   'list.lockedN': { one: '{n} locked', other: '{n} locked' },
   'list.lockedTitle': 'Locked: the DVR keeps this recording from being recorded over',
