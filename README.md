@@ -189,7 +189,9 @@ To open a **card image** instead, use **Open card image file…** in the same di
   [below](#searching).
 - A drive shows when the power was cut while driving (the DVR kept recording on its
   battery for a moment, then lost power) and when it was switched off. Recordings the DVR
-  made because of an alarm (an alarm input, the G-sensor, a speed limit or motion) are marked **Alarm**.
+  made because of an alarm (an alarm input, the G-sensor, a speed limit or motion) are
+  marked **Alarm**, also when the power was cut during one (as long as the DVR's log still
+  has it).
   Recordings the DVR has locked, so it won't record over them (an alarm's video, if the DVR
   is set to lock it), have a lock (🔒), and a drive's summary says how many it has.
 - Recordings marked *no data* were listed by the DVR but have since been recorded over;

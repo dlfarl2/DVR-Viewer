@@ -127,7 +127,14 @@ with the recordings before and after, except byte 45 (below), which follows the 
 alarm recording goes on for about 30 s after the input goes off ("Event REC time"). The
 recorder's own Playback list names it `_E`, with no sign of a lock. So this recorder
 (firmware C:V3.3) either doesn't lock the video, or decides from the type when it comes
-round to recording over it; which isn't known.
+round to recording over it; which isn't known. The same with "Lock" on and "Alarm" and
+"Linkage" off. Not tried: "Record mode" set to events only, or alarm hours in "Schedule".
+
+When the power goes off during a type-6 recording, the recorder makes it type 3 at its next
+start, and nothing in the list says it was an alarm's. Its "Start record" log entry still
+does (category 6, the same time as the recording's start, give or take a second), which is
+how DVR Viewer labels it. A recording that starts with the alarm already on has only that
+entry, no "Input alarm".
 
 On the first card seen, 1 and 3 were the only values: every drive (98 of 98) ends with a type-3
 recording, and no type-1 recording is followed by a gap. Normal recordings are 4:48 long.
